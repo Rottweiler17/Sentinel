@@ -39,6 +39,11 @@ public:
    bool GetLatestCHOCH(SCHOCHData &outCHOCH)       const { return m_chochHistory.Back(outCHOCH); }
    bool GetLatestTrend(STrendData &outTrend)       const { return m_trendHistory.Back(outTrend); }
 
+   bool GetMajorSwing(int index, SSwingPoint &outSwing) const { return m_majorSwings.Get(index, outSwing); }
+   bool GetMinorSwing(int index, SSwingPoint &outSwing) const { return m_minorSwings.Get(index, outSwing); }
+   bool GetBOS(int index, SBOSData &outBOS)             const { return m_bosHistory.Get(index, outBOS); }
+   bool GetCHOCH(int index, SCHOCHData &outCHOCH)       const { return m_chochHistory.Get(index, outCHOCH); }
+
    int MajorSwingsCount() const { return m_majorSwings.Size(); }
    int MinorSwingsCount() const { return m_minorSwings.Size(); }
    int BOSCount()         const { return m_bosHistory.Size(); }

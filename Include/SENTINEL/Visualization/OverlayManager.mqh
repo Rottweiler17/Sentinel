@@ -33,13 +33,81 @@ public:
       // 1. Structure Layer (Swing Highs/Lows, BOS/CHOCH)
       if(layerManager.IsLayerVisible(LAYER_STRUCTURE))
       {
-         int objIdx = pool.AcquireObject(LAYER_STRUCTURE, OBJ_HLINE, "SwingHigh");
-         if(objIdx >= 0)
-            pool.SetObjectDetails(objIdx, now, highPrice + 10.0*_Point, 0, 0.0, palette.bullish, 1, "Swing High");
+         // A. Render Swing Highs and Swing Lows from recentSwings buffer
+         for(int s = 0; s < context.structure.recentSwingsCount; s++)
+         {
+            SSwingPoint sw = context.structure.recentSwings[s];
+            if(sw.time == 0 || sw.price == 0.0) continue;
 
-         objIdx = pool.AcquireObject(LAYER_STRUCTURE, OBJ_HLINE, "SwingLow");
-         if(objIdx >= 0)
-            pool.SetObjectDetails(objIdx, now, lowPrice - 10.0*_Point, 0, 0.0, palette.bearish, 1, "Swing Low");
+            if(sw.type == SWING_TYPE_HIGH)
+            {
+               // Text Label above swing high
+               int textIdx = pool.AcquireObject(LAYER_STRUCTURE, OBJ_TEXT, StringFormat("SH_%d", s));
+               if(textIdx >= 0)
+               {
+                  string labelText = StringFormat("SH  %.2f", sw.price);
+                  pool.SetObjectDetails(textIdx, sw.time, sw.price + 5.0*_Point, 0, 0.0, palette.bearish, 1, labelText);
+               }
+
+               // Horizontal Line level
+               int lineIdx = pool.AcquireObject(LAYER_STRUCTURE, OBJ_TREND, StringFormat("SHLine_%d", s));
+               if(lineIdx >= 0)
+               {
+                  datetime endTime = (sw.isBroken && sw.breakTime > sw.time) ? sw.breakTime : now;
+                  pool.SetObjectDetails(lineIdx, sw.time, sw.price, endTime, sw.price, palette.bearish, 1, "");
+               }
+            }
+            else if(sw.type == SWING_TYPE_LOW)
+            {
+               // Text Label below swing low
+               int textIdx = pool.AcquireObject(LAYER_STRUCTURE, OBJ_TEXT, StringFormat("SL_%d", s));
+               if(textIdx >= 0)
+               {
+                  string labelText = StringFormat("SL  %.2f", sw.price);
+                  pool.SetObjectDetails(textIdx, sw.time, sw.price - 5.0*_Point, 0, 0.0, palette.bullish, 1, labelText);
+               }
+
+               // Horizontal Line level
+               int lineIdx = pool.AcquireObject(LAYER_STRUCTURE, OBJ_TREND, StringFormat("SLLine_%d", s));
+               if(lineIdx >= 0)
+               {
+                  datetime endTime = (sw.isBroken && sw.breakTime > sw.time) ? sw.breakTime : now;
+                  pool.SetObjectDetails(lineIdx, sw.time, sw.price, endTime, sw.price, palette.bullish, 1, "");
+               }
+            }
+         }
+
+         // B. Render Break of Structure (BOS)
+         for(int b = 0; b < context.structure.recentBOSCount; b++)
+         {
+            SBOSData bos = context.structure.recentBOS[b];
+            if(bos.time == 0 || bos.breakPrice == 0.0) continue;
+
+            color bosColor = (bos.type == BREAK_BOS_BULLISH ? palette.bullish : palette.bearish);
+
+            int bosTextIdx = pool.AcquireObject(LAYER_STRUCTURE, OBJ_TEXT, StringFormat("BOS_%d", b));
+            if(bosTextIdx >= 0)
+            {
+               string bosLabel = (bos.type == BREAK_BOS_BULLISH ? "BOS (+)" : "BOS (-)");
+               pool.SetObjectDetails(bosTextIdx, bos.time, bos.breakPrice, 0, 0.0, bosColor, 2, bosLabel);
+            }
+         }
+
+         // C. Render Change of Character (CHOCH)
+         for(int c = 0; c < context.structure.recentCHOCHCount; c++)
+         {
+            SCHOCHData choch = context.structure.recentCHOCH[c];
+            if(choch.time == 0 || choch.breakPrice == 0.0) continue;
+
+            color chochColor = palette.activeZone;
+
+            int chochTextIdx = pool.AcquireObject(LAYER_STRUCTURE, OBJ_TEXT, StringFormat("CHOCH_%d", c));
+            if(chochTextIdx >= 0)
+            {
+               string chochLabel = (choch.type == BREAK_CHOCH_BULLISH ? "CHOCH (+)" : "CHOCH (-)");
+               pool.SetObjectDetails(chochTextIdx, choch.time, choch.breakPrice, 0, 0.0, chochColor, 2, chochLabel);
+            }
+         }
       }
 
       // 2. Liquidity Layer (BSL/SSL Sweeps)

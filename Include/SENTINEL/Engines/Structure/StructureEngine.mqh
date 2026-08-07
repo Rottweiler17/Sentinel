@@ -39,12 +39,17 @@ private:
    SSwingPoint                 m_lastMajorLow;
    SSwingPoint                 m_prevMajorLow;
 
-   ulong                       m_snapshotSequence;
-   ulong                       m_lastSnapshotId;
+   bool      m_isInitializedScanDone;
+   datetime  m_lastScannedTime;
 
 public:
    CStructureEngine()
-      : CBaseEngine("StructureEngine"), m_swingDetector(5), m_snapshotSequence(0), m_lastSnapshotId(0)
+      : CBaseEngine("StructureEngine"), 
+        m_swingDetector(5), 
+        m_snapshotSequence(0), 
+        m_lastSnapshotId(0),
+        m_isInitializedScanDone(false),
+        m_lastScannedTime(0)
    {}
 
    /// @brief Initializes StructureEngine and subscribes to market events on EventBus.
@@ -57,6 +62,9 @@ public:
       if(config != NULL)
          swingLength = (int)config.GetInt("structure.swing_length", 5);
       m_swingDetector.SetSwingLength(swingLength);
+
+      m_isInitializedScanDone = false;
+      m_lastScannedTime = 0;
 
       if(m_eventBusRef != NULL)
       {
@@ -80,9 +88,12 @@ public:
    {
       if(!m_isEnabled || snapshot.bid <= 0.0) return;
 
+      // 1. Scan historical & live candles for swing points
+      ScanCandlesForSwings(snapshot);
+
       ENUM_BREAK_TYPE lastBreak = BREAK_NONE;
 
-      // 1. Check for live Break of Structure (BOS)
+      // 2. Check for live Break of Structure (BOS)
       if(m_lastMajorHigh.type != SWING_TYPE_NONE && m_lastMajorLow.type != SWING_TYPE_NONE)
       {
          SBOSData bos;
@@ -100,7 +111,7 @@ public:
                m_eventBusRef.Publish(CStructureEvents::CreateBOSEvent(bos));
          }
 
-         // 2. Check for Change of Character (CHOCH)
+         // 3. Check for Change of Character (CHOCH)
          SCHOCHData choch;
          if(m_chochDetector.DetectCHOCH(snapshot.currentCandle, 
                                         (currentTrend == TREND_BEARISH ? m_lastMajorHigh : m_lastMajorLow), 
@@ -115,12 +126,12 @@ public:
          }
       }
 
-      // 3. Evaluate State Machine Cycle (Accumulation -> Uptrend -> Pullback -> Continuation -> Distribution)
+      // 4. Evaluate State Machine Cycle
       m_stateMachine.EvaluateState(m_externalAnalyzer.ExternalTrend(), 
                                    m_internalAnalyzer.InternalTrend(), 
                                    lastBreak);
 
-      // 4. Update StructureSnapshot with versioning
+      // 5. Update StructureSnapshot with versioning & recent buffers
       UpdateSnapshot(snapshot, lastBreak);
    }
 
@@ -162,6 +173,80 @@ public:
    SStructureSnapshot GetSnapshot() const { return m_currentSnapshot; }
 
 private:
+   void ScanCandlesForSwings(const SMarketDataSnapshot &snapshot)
+   {
+      string symbol = (snapshot.symbol != "" ? snapshot.symbol : _Symbol);
+      ENUM_TIMEFRAMES tf = (snapshot.timeframe != PERIOD_CURRENT ? snapshot.timeframe : _Period);
+
+      int totalBars = iBars(symbol, tf);
+      if(totalBars < 20) return;
+
+      int swingLen = m_swingDetector.SwingLength();
+
+      if(!m_isInitializedScanDone)
+      {
+         int scanBars = MathMin(totalBars - swingLen - 1, 300);
+         for(int i = scanBars; i >= swingLen; i--)
+         {
+            EvaluateBarForSwing(symbol, tf, i);
+         }
+         m_isInitializedScanDone = true;
+         m_lastScannedTime = iTime(symbol, tf, swingLen);
+         return;
+      }
+
+      datetime candidateTime = iTime(symbol, tf, swingLen);
+      if(candidateTime != m_lastScannedTime && candidateTime > 0)
+      {
+         EvaluateBarForSwing(symbol, tf, swingLen);
+         m_lastScannedTime = candidateTime;
+      }
+   }
+
+   void EvaluateBarForSwing(string symbol, ENUM_TIMEFRAMES tf, int index)
+   {
+      int swingLen = m_swingDetector.SwingLength();
+      double highVal = iHigh(symbol, tf, index);
+      double lowVal  = iLow(symbol, tf, index);
+
+      bool isHigh = true;
+      bool isLow  = true;
+
+      for(int k = 1; k <= swingLen; k++)
+      {
+         if(iHigh(symbol, tf, index - k) >= highVal || iHigh(symbol, tf, index + k) > highVal)
+            isHigh = false;
+         if(iLow(symbol, tf, index - k) <= lowVal || iLow(symbol, tf, index + k) < lowVal)
+            isLow = false;
+      }
+
+      if(isHigh)
+      {
+         SBarData bar;
+         bar.time  = iTime(symbol, tf, index);
+         bar.high  = highVal;
+         bar.low   = lowVal;
+         bar.open  = iOpen(symbol, tf, index);
+         bar.close = iClose(symbol, tf, index);
+
+         SSwingPoint swing = m_swingDetector.CreateSwing(bar, index, SWING_TYPE_HIGH, tf);
+         RegisterSwing(swing);
+      }
+
+      if(isLow)
+      {
+         SBarData bar;
+         bar.time  = iTime(symbol, tf, index);
+         bar.high  = highVal;
+         bar.low   = lowVal;
+         bar.open  = iOpen(symbol, tf, index);
+         bar.close = iClose(symbol, tf, index);
+
+         SSwingPoint swing = m_swingDetector.CreateSwing(bar, index, SWING_TYPE_LOW, tf);
+         RegisterSwing(swing);
+      }
+   }
+
    /// @brief Updates current immutable SStructureSnapshot with version tracking.
    void UpdateSnapshot(const SMarketDataSnapshot &marketSnap, ENUM_BREAK_TYPE lastBreak)
    {
@@ -180,14 +265,33 @@ private:
       m_currentSnapshot.previousSwingHigh= m_prevMajorHigh;
       m_currentSnapshot.previousSwingLow = m_prevMajorLow;
 
+      int count = MathMin(m_cache.MajorSwingsCount(), 20);
+      m_currentSnapshot.recentSwingsCount = count;
+      for(int i = 0; i < count; i++)
+      {
+         m_cache.GetMajorSwing(i, m_currentSnapshot.recentSwings[i]);
+      }
+
+      int bosCount = MathMin(m_cache.BOSCount(), 10);
+      m_currentSnapshot.recentBOSCount = bosCount;
+      for(int j = 0; j < bosCount; j++)
+      {
+         m_cache.GetBOS(j, m_currentSnapshot.recentBOS[j]);
+      }
+
+      int chochCount = MathMin(m_cache.CHOCHCount(), 10);
+      m_currentSnapshot.recentCHOCHCount = chochCount;
+      for(int k = 0; k < chochCount; k++)
+      {
+         m_cache.GetCHOCH(k, m_currentSnapshot.recentCHOCH[k]);
+      }
+
       m_cache.GetLatestBOS(m_currentSnapshot.latestBOS);
       m_cache.GetLatestCHOCH(m_currentSnapshot.latestCHOCH);
       m_currentSnapshot.lastBreakType    = lastBreak;
 
       m_currentSnapshot.structureQuality = m_stats.GetStats().structureQualityScore;
       m_currentSnapshot.timestamp        = marketSnap.time;
-      m_currentSnapshot.timeframe        = marketSnap.timeframe;
-
       m_lastSnapshotId = newSnapshotId;
    }
 };

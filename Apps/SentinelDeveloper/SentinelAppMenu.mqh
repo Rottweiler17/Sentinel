@@ -31,33 +31,39 @@ public:
                                       const SSentinelAppPerformanceMetrics &perf,
                                       const SVisualizationSnapshot &visSnap)
    {
+      string trendStr = "UNKNOWN";
+      if(context.structure.externalTrend == TREND_BULLISH) trendStr = "BULLISH";
+      else if(context.structure.externalTrend == TREND_BEARISH) trendStr = "BEARISH";
+      else if(context.structure.externalTrend == TREND_NEUTRAL) trendStr = "NEUTRAL";
+
       string panel = "======================================================\n";
       panel += "       SENTINEL FRAMEWORK DEVELOPER APPLICATION       \n";
-      panel += " Version: 1.0.0-DEV | Build: 2026.08.06 | Mode: READ-ONLY\n";
+      panel += " Version: 1.0.0-DEV | Build: 2026.08.07 | Sprint 1: Structure\n";
       panel += "======================================================\n";
       panel += StringFormat(" Symbol:           %-10s | Timeframe: %d min\n", _Symbol, _Period);
       panel += StringFormat(" Tick Time:        %s\n", TimeToString(context.timestamp, TIME_DATE|TIME_SECONDS));
-      panel += StringFormat(" Active Session:   Session Enum #%d\n", (int)context.session.currentSession);
-      panel += StringFormat(" Market State:     State Enum #%d | Trend Enum #%d\n", (int)context.state.currentState, (int)context.structure.externalTrend);
-      panel += StringFormat(" Liquidity Sweep:  Sweep Enum #%d | Active Pools: %d\n", (int)context.liquidity.sweepDirection, context.liquidity.activePoolsCount);
-      panel += StringFormat(" Order Blocks:     Active Blocks: %d\n", context.orderBlocks.activeBlocksCount);
-      panel += StringFormat(" Fair Value Gaps:  Active Gaps: %d\n", context.fairValueGaps.activeGapsCount);
-      panel += StringFormat(" Volume Metric:    RelVol: %.2f (BuyP: %.1f / SellP: %.1f)\n",
-                            context.volume.relativeVolume,
-                            context.orderFlow.buyingPressure,
-                            context.orderFlow.sellingPressure);
-      panel += StringFormat(" Confluence Score: %.3f (Align: %.2f, Conflict: %.2f)\n",
-                            context.confluence.overallConfluenceScore,
-                            context.confluence.alignmentScore,
-                            context.confluence.conflictScore);
-      panel += StringFormat(" Decision Score:   %.3f (Confidence: %.2f)\n",
-                            context.decisions.overallScore,
-                            context.decisions.confidence);
+      panel += "------------------------------------------------------\n";
+      panel += " DEVELOPER CONTROL PANEL (LAYER TOGGLES):\n";
+      panel += StringFormat(" %s Structure ('S')   %s Liquidity ('L')\n",
+                            (visSnap.layerActive[LAYER_STRUCTURE] ? "[X]" : "[ ]"),
+                            (visSnap.layerActive[LAYER_LIQUIDITY] ? "[X]" : "[ ]"));
+      panel += StringFormat(" %s OrderBlocks ('O')  %s FVG ('F')\n",
+                            (visSnap.layerActive[LAYER_ORDER_BLOCKS] ? "[X]" : "[ ]"),
+                            (visSnap.layerActive[LAYER_FVG] ? "[X]" : "[ ]"));
+      panel += "------------------------------------------------------\n";
+      panel += " STRUCTURE ENGINE ANALYTICS (SPRINT 1):\n";
+      panel += StringFormat(" Structure Trend:  %-10s | Quality: %.1f%%\n", trendStr, context.structure.structureQuality);
+      panel += StringFormat(" Swings Detected:  %d active major/minor pivots\n", context.structure.recentSwingsCount);
+      panel += StringFormat(" BOS Breaks:       %d events detected\n", context.structure.recentBOSCount);
+      panel += StringFormat(" CHOCH Breaks:     %d events detected\n", context.structure.recentCHOCHCount);
+      if(context.structure.latestSwingHigh.price > 0.0)
+         panel += StringFormat(" Latest Swing High: %.2f (Bar %s)\n", context.structure.latestSwingHigh.price, TimeToString(context.structure.latestSwingHigh.time, TIME_DATE|TIME_MINUTES));
+      if(context.structure.latestSwingLow.price > 0.0)
+         panel += StringFormat(" Latest Swing Low:  %.2f (Bar %s)\n", context.structure.latestSwingLow.price, TimeToString(context.structure.latestSwingLow.time, TIME_DATE|TIME_MINUTES));
       panel += "------------------------------------------------------\n";
       panel += " PERFORMANCE & RENDERING TELEMETRY:\n";
       panel += StringFormat(" Tick Latency:     %.2f ms | Framework FPS: %.1f FPS\n", perf.tickProcessingMs, perf.currentFps);
       panel += StringFormat(" Chart Objects:    %d active / %d pool size\n", visSnap.totalActiveObjects, visSnap.poolSize);
-      panel += StringFormat(" Memory Overhead:  <%d KB (Heap Zero-Alloc Guarantee)\n", perf.memoryUsageKb);
       panel += "======================================================\n";
       return panel;
    }

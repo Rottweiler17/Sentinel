@@ -10,6 +10,13 @@
 
 #include "SentinelAppEngine.mqh"
 
+// Developer Control Panel Layer Toggles (Sprint 1: Structure Only)
+input bool InpShowStructure   = true;  // [X] Show Market Structure Layer (Swings, BOS, CHOCH)
+input bool InpShowLiquidity   = false; // [ ] Show Liquidity Layer
+input bool InpShowOrderBlocks = false; // [ ] Show Order Blocks Layer
+input bool InpShowFVG         = false; // [ ] Show Fair Value Gap Layer
+input bool InpShowSessions    = false; // [ ] Show Session Layer
+
 // Application Instance
 CSentinelAppEngine g_appEngine;
 
@@ -26,7 +33,17 @@ int OnInit()
       return(INIT_FAILED);
    }
 
-   Print("[SENTINEL-INIT] SentinelDeveloper Application Ready and Active.");
+   // Initialize layer visibility from developer inputs
+   if(g_appEngine.GetVisualizationEngine() != NULL)
+   {
+      g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_STRUCTURE, InpShowStructure);
+      g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_LIQUIDITY, InpShowLiquidity);
+      g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_ORDER_BLOCKS, InpShowOrderBlocks);
+      g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_FVG, InpShowFVG);
+      g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_SESSIONS, InpShowSessions);
+   }
+
+   Print("[SENTINEL-INIT] SentinelDeveloper Application Ready and Active (Sprint 1: Structure).");
    return(INIT_SUCCEEDED);
 }
 

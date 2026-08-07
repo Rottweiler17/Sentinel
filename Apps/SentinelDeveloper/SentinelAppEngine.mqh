@@ -169,9 +169,41 @@ public:
       return true;
    }
 
-   /// @brief Forwards chart events to visualization toolkit.
+   /// @brief Forwards chart events to visualization toolkit and handles developer hotkeys.
    bool OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
    {
+      if(id == CHARTEVENT_KEYDOWN)
+      {
+         int key = (int)lparam;
+         if(key == 'S' || key == 83) // Structure Layer Toggle
+         {
+            bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_STRUCTURE];
+            m_visualizationEngine.SetLayerVisible(LAYER_STRUCTURE, !cur);
+            PrintFormat("[SENTINEL-TOGGLE] Market Structure Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
+            return true;
+         }
+         else if(key == 'L' || key == 76) // Liquidity Layer Toggle
+         {
+            bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_LIQUIDITY];
+            m_visualizationEngine.SetLayerVisible(LAYER_LIQUIDITY, !cur);
+            PrintFormat("[SENTINEL-TOGGLE] Liquidity Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
+            return true;
+         }
+         else if(key == 'O' || key == 79) // Order Blocks Layer Toggle
+         {
+            bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_ORDER_BLOCKS];
+            m_visualizationEngine.SetLayerVisible(LAYER_ORDER_BLOCKS, !cur);
+            PrintFormat("[SENTINEL-TOGGLE] Order Blocks Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
+            return true;
+         }
+         else if(key == 'F' || key == 70) // FVG Layer Toggle
+         {
+            bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_FVG];
+            m_visualizationEngine.SetLayerVisible(LAYER_FVG, !cur);
+            PrintFormat("[SENTINEL-TOGGLE] Fair Value Gaps Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
+            return true;
+         }
+      }
       return m_visualizationEngine.OnChartEvent(id, lparam, dparam, sparam);
    }
 

@@ -28,6 +28,14 @@ struct SStructureSnapshot
    SSwingPoint       previousSwingHigh;
    SSwingPoint       previousSwingLow;
 
+   // Recent Swings & Structural Breaks Buffer for Visualization
+   SSwingPoint       recentSwings[20];
+   int               recentSwingsCount;
+   SBOSData          recentBOS[10];
+   int               recentBOSCount;
+   SCHOCHData        recentCHOCH[10];
+   int               recentCHOCHCount;
+
    // Structural Break State
    SBOSData          latestBOS;
    SCHOCHData        latestCHOCH;
@@ -41,16 +49,19 @@ struct SStructureSnapshot
    /// @brief Resets snapshot fields.
    void Reset()
    {
-      snapshotId       = 0;
-      parentId         = 0;
-      sequenceNumber   = 0;
-      currentState     = STATE_UNKNOWN;
-      externalTrend    = TREND_UNKNOWN;
-      internalTrend    = TREND_UNKNOWN;
-      trendStrength    = 0.0;
-      lastBreakType    = BREAK_NONE;
-      structureQuality = 0.0;
-      timestamp        = 0;
-      timeframe        = PERIOD_CURRENT;
+      snapshotId        = 0;
+      parentId          = 0;
+      sequenceNumber    = 0;
+      currentState      = STATE_UNKNOWN;
+      externalTrend     = TREND_UNKNOWN;
+      internalTrend     = TREND_UNKNOWN;
+      trendStrength     = 0.0;
+      recentSwingsCount = 0;
+      recentBOSCount    = 0;
+      recentCHOCHCount  = 0;
+      lastBreakType     = BREAK_NONE;
+      structureQuality  = 0.0;
+      timestamp         = 0;
+      timeframe         = PERIOD_CURRENT;
    }
 };
