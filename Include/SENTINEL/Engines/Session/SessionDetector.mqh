@@ -57,7 +57,7 @@ public:
          }
          else
          {
-            if(hour >= config.SydneyStart() || hour < config.SydneyEnd()) return SESSION_SYDNEY;
+            if(hour >= config.SydneyStart() || hour < config.SydneyEnd()) return SESSION_MKT_SYDNEY;
          }
       }
 

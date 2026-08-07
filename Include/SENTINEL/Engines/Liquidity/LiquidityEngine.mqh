@@ -12,6 +12,7 @@
 #include "LiquidityCache.mqh"
 #include "LiquidityDetector.mqh"
 #include "LiquidityStatistics.mqh"
+#include "LiquidityEvents.mqh"
 #include "ILiquidityEngine.mqh"
 
 /// @class CLiquidityEngine
@@ -149,7 +150,7 @@ private:
    void UpdateSnapshot(const SMarketDataSnapshot &marketSnap)
    {
       m_snapshotSequence++;
-      ulong newSnapshotId = (ulong)marketSnap.timestamp + m_snapshotSequence;
+      ulong newSnapshotId = (ulong)marketSnap.time + m_snapshotSequence;
 
       m_currentSnapshot.Reset();
       m_currentSnapshot.snapshotId            = newSnapshotId;

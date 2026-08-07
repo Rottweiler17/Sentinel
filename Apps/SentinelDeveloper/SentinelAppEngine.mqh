@@ -113,11 +113,10 @@ public:
       m_context.sequenceNumber = ++m_sequenceNumber;
       m_context.timestamp      = TimeCurrent();
       m_context.marketData.sequenceNumber      = m_sequenceNumber;
-      m_context.marketData.timestamp           = m_context.timestamp;
       m_context.marketData.time                = m_context.timestamp;
       m_context.marketData.bid                 = SymbolInfoDouble(_Symbol, SYMBOL_BID);
       m_context.marketData.ask                 = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
-      m_context.marketData.spreadPips          = (m_context.marketData.ask - m_context.marketData.bid) / _Point;
+      m_context.marketData.spread              = (int)((m_context.marketData.ask - m_context.marketData.bid) / _Point);
       m_context.marketData.currentCandle.open  = iOpen(_Symbol, _Period, 0);
       m_context.marketData.currentCandle.high  = iHigh(_Symbol, _Period, 0);
       m_context.marketData.currentCandle.low   = iLow(_Symbol, _Period, 0);

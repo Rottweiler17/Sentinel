@@ -16,6 +16,7 @@
 #include "CHOCHDetector.mqh"
 #include "MarketStateMachine.mqh"
 #include "StructureStatistics.mqh"
+#include "StructureEvents.mqh"
 #include "IStructureEngine.mqh"
 
 /// @class CStructureEngine
@@ -165,7 +166,7 @@ private:
    void UpdateSnapshot(const SMarketDataSnapshot &marketSnap, ENUM_BREAK_TYPE lastBreak)
    {
       m_snapshotSequence++;
-      ulong newSnapshotId = (ulong)marketSnap.timestamp + m_snapshotSequence;
+      ulong newSnapshotId = (ulong)marketSnap.time + m_snapshotSequence;
 
       m_currentSnapshot.Reset();
       m_currentSnapshot.snapshotId       = newSnapshotId;
