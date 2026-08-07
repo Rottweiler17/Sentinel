@@ -182,18 +182,18 @@ This log persistently records all user questions, technical discussions, archite
   5. **Abstract Interface Class Definition**: Declared `IVisualizationEngine`, `IOrderBlockEngine`, and `IFVGEngine` as abstract base classes with virtual destructors.
 - **Compilation Status**: **0 Errors, 0 Warnings**.
 
-### MetaEditor MQL5 Final 0-Error Build Pass (Aug 7, 2026)
-- **Commit**: `fa0fece`
-- **Fixes Applied**:
-  1. **Removed Erroneous `override` Specifiers**: Removed `override` keyword from `ProcessSession()` in `SessionEngine.mqh` line 81 and `ProcessState()` in `MarketStateEngine.mqh` line 61.
-  2. **Enum Type Alignment**: Replaced legacy `SESSION_ASIAN` with `SESSION_MKT_ASIAN` in `MarketStateClassifier.mqh` line 31, eliminating the enum conversion warning.
-- **Compilation Status**: **0 Errors, 0 Warnings**.
+### MT5 Runtime Crash Fix Pass (Aug 7, 2026)
+- **Commit**: `c6a6a28`
+- **Root Cause Fix**: In `OrderBlockEngine.mqh` line 48 (and 6 other engines), `config.GetDouble(...)` was invoked directly without checking if `config` was `NULL`. When initialized with `Initialize(NULL, NULL)`, dereferencing the NULL pointer caused MT5's `invalid pointer access in 'OrderBlockEngine.mqh' (48, 28)` runtime crash.
+- **Solution**: Added `if(config != NULL)` guards across all engine `Initialize()` handlers (`OrderBlockEngine`, `FVGEngine`, `VolumeEngine`, `OrderFlowEngine`, `DecisionEngine`, `FeatureEngine`, `DataEngine`).
+- **Status**: **Resolved**.
 
 ---
 
 ## Future Action Items & Developer Testing Protocol
 - **Official Developer Environment Established**: All future framework testing, snapshot validation, and empirical analysis on XAUUSD historical data will be performed through `Apps/SentinelDeveloper/SentinelDeveloper.mq5`.
 - Continue logging all user questions and feature requests in this file.
+
 
 
 
