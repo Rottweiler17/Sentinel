@@ -39,8 +39,11 @@ private:
    SSwingPoint                 m_lastMajorLow;
    SSwingPoint                 m_prevMajorLow;
 
-   bool      m_isInitializedScanDone;
-   datetime  m_lastScannedTime;
+   ulong                       m_snapshotSequence;
+   ulong                       m_lastSnapshotId;
+
+   bool                        m_isInitializedScanDone;
+   datetime                    m_lastScannedTime;
 
 public:
    CStructureEngine()
