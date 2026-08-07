@@ -58,7 +58,7 @@ public:
    }
 
    /// @brief Processes state updates purely from Context snapshots.
-   virtual void ProcessState(const SMarketContext &context) override
+   virtual void ProcessState(const SMarketContext &context)
    {
       if(!m_isEnabled || context.marketData.bid <= 0.0) return;
 

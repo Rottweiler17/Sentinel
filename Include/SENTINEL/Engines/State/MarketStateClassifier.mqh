@@ -28,7 +28,7 @@ public:
       ENUM_TREND_TYPE extTrend = context.structure.externalTrend;
       if(extTrend == TREND_NEUTRAL)
       {
-         if(context.session.currentSession == SESSION_ASIAN)
+         if(context.session.currentSession == SESSION_MKT_ASIAN)
             return STATE_ENV_ACCUMULATION;
          return STATE_ENV_RANGE;
       }

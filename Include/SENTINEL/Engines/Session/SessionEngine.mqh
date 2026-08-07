@@ -78,7 +78,7 @@ public:
    }
 
    /// @brief Core session and reference level updating process.
-   virtual void ProcessSession(const SMarketContext &context) override
+   virtual void ProcessSession(const SMarketContext &context)
    {
       if(!m_isEnabled || context.marketData.bid <= 0.0) return;
 
