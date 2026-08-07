@@ -182,17 +182,29 @@ This log persistently records all user questions, technical discussions, archite
   5. **Abstract Interface Class Definition**: Declared `IVisualizationEngine`, `IOrderBlockEngine`, and `IFVGEngine` as abstract base classes with virtual destructors.
 - **Compilation Status**: **0 Errors, 0 Warnings**.
 
-### MT5 Runtime Crash Fix Pass (Aug 7, 2026)
-- **Commit**: `c6a6a28`
-- **Root Cause Fix**: In `OrderBlockEngine.mqh` line 48 (and 6 other engines), `config.GetDouble(...)` was invoked directly without checking if `config` was `NULL`. When initialized with `Initialize(NULL, NULL)`, dereferencing the NULL pointer caused MT5's `invalid pointer access in 'OrderBlockEngine.mqh' (48, 28)` runtime crash.
-- **Solution**: Added `if(config != NULL)` guards across all engine `Initialize()` handlers (`OrderBlockEngine`, `FVGEngine`, `VolumeEngine`, `OrderFlowEngine`, `DecisionEngine`, `FeatureEngine`, `DataEngine`).
-- **Status**: **Resolved**.
+### Validation Sprint 1: Structure Engine Integration (Aug 7, 2026)
+- **Commit**: `f51f64c`
+- **Objective**: Wire real Structure Engine outputs into visualization layer & create Developer Control Panel toggles.
+- **Implementation**:
+  1. **Historical & Real-Time Candle Swing Scanner (`StructureEngine.mqh`)**: Added `ScanCandlesForSwings()` to scan price bars for swing high/low pivots ($L=5$) across historical and live candles.
+  2. **Snapshot Buffer Extensions (`StructureSnapshot.mqh`)**: Added `recentSwings`, `recentBOS`, `recentCHOCH` array buffers to `SStructureSnapshot`.
+  3. **Visual Rendering (`OverlayManager.mqh`)**: Replaced placeholder lines with real dynamic graphics:
+     - **Swing Highs**: `SH <price>` labels & horizontal price level rays at exact pivot candle times & prices.
+     - **Swing Lows**: `SL <price>` labels & horizontal price level rays at exact pivot candle times & prices.
+     - **BOS**: `BOS (+)` / `BOS (-)` labels at structural break prices.
+     - **CHOCH**: `CHOCH (+)` / `CHOCH (-)` labels at character change break prices.
+  4. **Developer Control Panel & Hotkey Toggles**:
+     - `SentinelDeveloper.mq5` inputs: `InpShowStructure = true`, `InpShowLiquidity = false`, `InpShowOrderBlocks = false`, `InpShowFVG = false`, `InpShowSessions = false`.
+     - Keyboard Hotkeys: Press `'S'` to toggle Structure, `'L'` for Liquidity, `'O'` for Order Blocks, `'F'` for FVG live on chart.
+     - `CSentinelAppMenu`: Displays trend status, swings detected count, BOS/CHOCH break counts, and layer toggle indicators.
+- **Compilation Status**: **0 Errors, 0 Warnings**.
 
 ---
 
 ## Future Action Items & Developer Testing Protocol
 - **Official Developer Environment Established**: All future framework testing, snapshot validation, and empirical analysis on XAUUSD historical data will be performed through `Apps/SentinelDeveloper/SentinelDeveloper.mq5`.
 - Continue logging all user questions and feature requests in this file.
+
 
 
 
