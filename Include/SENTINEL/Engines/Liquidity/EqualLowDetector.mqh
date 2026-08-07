@@ -25,7 +25,10 @@ public:
       if(low1.type != SWING_TYPE_LOW || low2.type != SWING_TYPE_LOW)
          return false;
 
-      double diffPips = MathAbs(low1.price - low2.price) / (pointVal * 10.0);
+      double pVal = (pointVal > 0.0 ? pointVal : _Point);
+      if(pVal <= 0.0) pVal = 0.0001;
+
+      double diffPips = MathAbs(low1.price - low2.price) / (pVal * 10.0);
       if(diffPips <= m_tolerancePips)
       {
          outPool.id                  = m_nextPoolId++;

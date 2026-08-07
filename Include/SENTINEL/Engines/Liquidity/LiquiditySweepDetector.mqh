@@ -23,6 +23,9 @@ public:
       if(!CLiquidityValidator::IsValidPool(pool) || pool.isConsumed)
          return false;
 
+      double pVal = (pointVal > 0.0 ? pointVal : _Point);
+      if(pVal <= 0.0) pVal = 0.0001;
+
       // 1. Bearish Sweep (Buy-Side Liquidity / EQH / Swing High swept by high wick)
       if(pool.type == LIQUIDITY_TYPE_EQUAL_HIGHS || pool.type == LIQUIDITY_TYPE_BUYSIDE || pool.type == LIQUIDITY_TYPE_SWING_HIGH)
       {
@@ -33,7 +36,7 @@ public:
             outSweep.sweepType        = SWEEP_BEARISH;
             outSweep.liquidityType    = pool.type;
             outSweep.sweepPrice       = currentBar.high;
-            outSweep.penetrationDepth = (currentBar.high - pool.priceLevel) / (pointVal * 10.0);
+            outSweep.penetrationDepth = (currentBar.high - pool.priceLevel) / (pVal * 10.0);
             outSweep.sweepStrength    = MathMin(outSweep.penetrationDepth * 10.0, 100.0);
             outSweep.sweepTime        = currentBar.time;
             outSweep.timeframe        = pool.timeframe;
@@ -51,7 +54,7 @@ public:
             outSweep.sweepType        = SWEEP_BULLISH;
             outSweep.liquidityType    = pool.type;
             outSweep.sweepPrice       = currentBar.low;
-            outSweep.penetrationDepth = (pool.priceLevel - currentBar.low) / (pointVal * 10.0);
+            outSweep.penetrationDepth = (pool.priceLevel - currentBar.low) / (pVal * 10.0);
             outSweep.sweepStrength    = MathMin(outSweep.penetrationDepth * 10.0, 100.0);
             outSweep.sweepTime        = currentBar.time;
             outSweep.timeframe        = pool.timeframe;
