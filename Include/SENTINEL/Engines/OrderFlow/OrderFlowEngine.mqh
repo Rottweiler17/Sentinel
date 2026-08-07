@@ -43,7 +43,9 @@ public:
       if(!CBaseEngine::Initialize(config, bus))
          return false;
 
-      double aggThresh = config.GetDouble("orderflow.aggression_threshold", 1.5);
+      double aggThresh = 1.5;
+      if(config != NULL)
+         aggThresh = config.GetDouble("orderflow.aggression_threshold", 1.5);
       m_config.SetAggressionThreshold(aggThresh);
 
       if(m_eventBusRef != NULL)

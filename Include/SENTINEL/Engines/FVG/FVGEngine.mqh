@@ -56,7 +56,9 @@ public:
       if(!CBaseEngine::Initialize(config, bus))
          return false;
 
-      double minSize = config.GetDouble("fvg.min_gap_size_points", 10.0);
+      double minSize = 10.0;
+      if(config != NULL)
+         minSize = config.GetDouble("fvg.min_gap_size_points", 10.0);
       m_config.SetMinGapSizePoints(minSize);
 
       if(m_eventBusRef != NULL)

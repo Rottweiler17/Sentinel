@@ -71,8 +71,13 @@ public:
       if(!CBaseEngine::Initialize(config, bus))
          return false;
 
-      string symbol = config.GetString("symbol", _Symbol);
-      ENUM_TIMEFRAMES tf = (ENUM_TIMEFRAMES)config.GetInt("timeframe", _Period);
+      string symbol = _Symbol;
+      ENUM_TIMEFRAMES tf = (ENUM_TIMEFRAMES)_Period;
+      if(config != NULL)
+      {
+         symbol = config.GetString("symbol", _Symbol);
+         tf = (ENUM_TIMEFRAMES)config.GetInt("timeframe", _Period);
+      }
 
       m_symbolManagerRef.InitSymbol(symbol);
       m_tfManagerRef.SetTimeframe(tf);

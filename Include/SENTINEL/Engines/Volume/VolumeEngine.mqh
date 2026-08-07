@@ -45,8 +45,13 @@ public:
       if(!CBaseEngine::Initialize(config, bus))
          return false;
 
-      int avgPeriod = (int)config.GetInt("volume.rolling_average_period", 20);
-      double spikeMultiplier = config.GetDouble("volume.spike_multiplier", 2.0);
+      int avgPeriod = 20;
+      double spikeMultiplier = 2.0;
+      if(config != NULL)
+      {
+         avgPeriod = (int)config.GetInt("volume.rolling_average_period", 20);
+         spikeMultiplier = config.GetDouble("volume.spike_multiplier", 2.0);
+      }
 
       m_config.SetRollingAveragePeriod(avgPeriod);
       m_config.SetVolumeSpikeMultiplier(spikeMultiplier);

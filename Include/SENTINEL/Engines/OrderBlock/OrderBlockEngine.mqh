@@ -45,8 +45,13 @@ public:
       if(!CBaseEngine::Initialize(config, bus))
          return false;
 
-      double minStrength = config.GetDouble("orderblock.min_strength", 50.0);
-      int retestLimit = (int)config.GetInt("orderblock.retest_limit", 3);
+      double minStrength = 50.0;
+      int retestLimit = 3;
+      if(config != NULL)
+      {
+         minStrength = config.GetDouble("orderblock.min_strength", 50.0);
+         retestLimit = (int)config.GetInt("orderblock.retest_limit", 3);
+      }
 
       m_config.SetMinStrength(minStrength);
       m_config.SetRetestLimit(retestLimit);

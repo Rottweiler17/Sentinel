@@ -42,8 +42,13 @@ public:
       if(!CBaseEngine::Initialize(config, bus))
          return false;
 
-      double minNorm = config.GetDouble("features.min_normalized", -1.0);
-      double maxNorm = config.GetDouble("features.max_normalized", 1.0);
+      double minNorm = -1.0;
+      double maxNorm = 1.0;
+      if(config != NULL)
+      {
+         minNorm = config.GetDouble("features.min_normalized", -1.0);
+         maxNorm = config.GetDouble("features.max_normalized", 1.0);
+      }
       m_config.SetNormalizedRange(minNorm, maxNorm);
 
       if(m_eventBusRef != NULL)

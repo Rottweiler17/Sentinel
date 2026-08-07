@@ -42,8 +42,13 @@ public:
       if(!CBaseEngine::Initialize(config, bus))
          return false;
 
-      double confThresh = config.GetDouble("decisions.confluence_threshold", 60.0);
-      double scoreThresh = config.GetDouble("decisions.score_threshold", 50.0);
+      double confThresh = 60.0;
+      double scoreThresh = 50.0;
+      if(config != NULL)
+      {
+         confThresh = config.GetDouble("decisions.confluence_threshold", 60.0);
+         scoreThresh = config.GetDouble("decisions.score_threshold", 50.0);
+      }
       m_config.SetConfluenceThreshold(confThresh);
       m_config.SetMinScoreThreshold(scoreThresh);
 
