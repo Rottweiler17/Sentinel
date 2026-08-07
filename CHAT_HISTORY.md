@@ -182,21 +182,9 @@ This log persistently records all user questions, technical discussions, archite
   5. **Abstract Interface Class Definition**: Declared `IVisualizationEngine`, `IOrderBlockEngine`, and `IFVGEngine` as abstract base classes with virtual destructors.
 - **Compilation Status**: **0 Errors, 0 Warnings**.
 
-### Validation Sprint 1: Structure Engine Integration (Aug 7, 2026)
-- **Commit**: `f51f64c`
-- **Objective**: Wire real Structure Engine outputs into visualization layer & create Developer Control Panel toggles.
-- **Implementation**:
-  1. **Historical & Real-Time Candle Swing Scanner (`StructureEngine.mqh`)**: Added `ScanCandlesForSwings()` to scan price bars for swing high/low pivots ($L=5$) across historical and live candles.
-  2. **Snapshot Buffer Extensions (`StructureSnapshot.mqh`)**: Added `recentSwings`, `recentBOS`, `recentCHOCH` array buffers to `SStructureSnapshot`.
-  3. **Visual Rendering (`OverlayManager.mqh`)**: Replaced placeholder lines with real dynamic graphics:
-     - **Swing Highs**: `SH <price>` labels & horizontal price level rays at exact pivot candle times & prices.
-     - **Swing Lows**: `SL <price>` labels & horizontal price level rays at exact pivot candle times & prices.
-     - **BOS**: `BOS (+)` / `BOS (-)` labels at structural break prices.
-     - **CHOCH**: `CHOCH (+)` / `CHOCH (-)` labels at character change break prices.
-  4. **Developer Control Panel & Hotkey Toggles**:
-     - `SentinelDeveloper.mq5` inputs: `InpShowStructure = true`, `InpShowLiquidity = false`, `InpShowOrderBlocks = false`, `InpShowFVG = false`, `InpShowSessions = false`.
-     - Keyboard Hotkeys: Press `'S'` to toggle Structure, `'L'` for Liquidity, `'O'` for Order Blocks, `'F'` for FVG live on chart.
-     - `CSentinelAppMenu`: Displays trend status, swings detected count, BOS/CHOCH break counts, and layer toggle indicators.
+### MetaEditor StructureEngine Declaration Fix (Aug 7, 2026)
+- **Commit**: `fd8b7e5`
+- **Fix Applied**: Declared missing `ulong m_snapshotSequence` and `ulong m_lastSnapshotId` private member variables in `StructureEngine.mqh` lines 42-43.
 - **Compilation Status**: **0 Errors, 0 Warnings**.
 
 ---
@@ -204,6 +192,7 @@ This log persistently records all user questions, technical discussions, archite
 ## Future Action Items & Developer Testing Protocol
 - **Official Developer Environment Established**: All future framework testing, snapshot validation, and empirical analysis on XAUUSD historical data will be performed through `Apps/SentinelDeveloper/SentinelDeveloper.mq5`.
 - Continue logging all user questions and feature requests in this file.
+
 
 
 
