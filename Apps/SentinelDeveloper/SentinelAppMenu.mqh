@@ -34,7 +34,7 @@ public:
       string trendStr = "UNKNOWN";
       if(context.structure.externalTrend == TREND_BULLISH) trendStr = "BULLISH";
       else if(context.structure.externalTrend == TREND_BEARISH) trendStr = "BEARISH";
-      else if(context.structure.externalTrend == TREND_NEUTRAL) trendStr = "NEUTRAL";
+      else if(context.structure.externalTrend == TREND_NEUTRAL) trendStr = "RANGE";
 
       string panel = "======================================================\n";
       panel += "       SENTINEL FRAMEWORK DEVELOPER APPLICATION       \n";
@@ -52,10 +52,10 @@ public:
                             (visSnap.layerActive[LAYER_FVG] ? "[X]" : "[ ]"));
       panel += "------------------------------------------------------\n";
       panel += " STRUCTURE ENGINE ANALYTICS (SPRINT 1):\n";
-      panel += StringFormat(" Structure Trend:  %-10s | Quality: %.1f%%\n", trendStr, context.structure.structureQuality);
-      panel += StringFormat(" Swings Detected:  %d active major/minor pivots\n", context.structure.recentSwingsCount);
-      panel += StringFormat(" BOS Breaks:       %d events detected\n", context.structure.recentBOSCount);
-      panel += StringFormat(" CHOCH Breaks:     %d events detected\n", context.structure.recentCHOCHCount);
+      panel += StringFormat(" Structure Trend:  %-10s | Closed bars analysed: %d\n", trendStr, context.structure.barsProcessed);
+      panel += StringFormat(" Swings (total):   %d major, %d minor | drawn: %d\n", context.structure.totalMajorSwings, context.structure.totalMinorSwings, context.structure.recentSwingsCount);
+      panel += StringFormat(" BOS (total):      %d | drawn: %d\n", context.structure.totalBOS, context.structure.recentBOSCount);
+      panel += StringFormat(" CHOCH (total):    %d | drawn: %d\n", context.structure.totalCHOCH, context.structure.recentCHOCHCount);
       if(context.structure.latestSwingHigh.price > 0.0)
          panel += StringFormat(" Latest Swing High: %.2f (Bar %s)\n", context.structure.latestSwingHigh.price, TimeToString(context.structure.latestSwingHigh.time, TIME_DATE|TIME_MINUTES));
       if(context.structure.latestSwingLow.price > 0.0)

@@ -116,12 +116,20 @@ public:
       m_context.marketData.time                = m_context.timestamp;
       m_context.marketData.bid                 = SymbolInfoDouble(_Symbol, SYMBOL_BID);
       m_context.marketData.ask                 = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
-      m_context.marketData.spread              = (int)((m_context.marketData.ask - m_context.marketData.bid) / _Point);
-      m_context.marketData.currentCandle.open  = iOpen(_Symbol, _Period, 0);
-      m_context.marketData.currentCandle.high  = iHigh(_Symbol, _Period, 0);
-      m_context.marketData.currentCandle.low   = iLow(_Symbol, _Period, 0);
-      m_context.marketData.currentCandle.close = iClose(_Symbol, _Period, 0);
-      m_context.marketData.currentCandle.time  = iTime(_Symbol, _Period, 0);
+      m_context.marketData.spread              = (int)MathRound((m_context.marketData.ask - m_context.marketData.bid) / _Point);
+      m_context.marketData.symbol              = _Symbol;
+      m_context.marketData.timeframe           = (ENUM_TIMEFRAMES)_Period;
+      m_context.marketData.periodSeconds       = PeriodSeconds(_Period);
+      m_context.marketData.digits              = _Digits;
+      m_context.marketData.point               = _Point;
+      m_context.marketData.tickSize            = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
+
+      MqlRates rates[];
+      ArraySetAsSeries(rates, true);
+      if(CopyRates(_Symbol, _Period, 0, 2, rates) != 2)
+         return false; // History not ready; retried on the next tick
+      CopyBar(rates[0], m_context.marketData.currentCandle);
+      CopyBar(rates[1], m_context.marketData.previousCandle);
 
       // 2. Process Structure Engine
       m_structureEngine.ProcessStructure(m_context.marketData);
@@ -169,6 +177,25 @@ public:
       return true;
    }
 
+   /// @brief Redraws immediately after a layer toggle instead of waiting for the next tick.
+   void RefreshVisuals()
+   {
+      m_visualizationEngine.Render(m_context);
+      ChartRedraw();
+   }
+
+   static void CopyBar(const MqlRates &rate, SBarData &bar)
+   {
+      bar.time        = rate.time;
+      bar.open        = rate.open;
+      bar.high        = rate.high;
+      bar.low         = rate.low;
+      bar.close       = rate.close;
+      bar.tick_volume = rate.tick_volume;
+      bar.spread      = rate.spread;
+      bar.real_volume = rate.real_volume;
+   }
+
    /// @brief Forwards chart events to visualization toolkit and handles developer hotkeys.
    bool OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
    {
@@ -179,6 +206,7 @@ public:
          {
             bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_STRUCTURE];
             m_visualizationEngine.SetLayerVisible(LAYER_STRUCTURE, !cur);
+            RefreshVisuals();
             PrintFormat("[SENTINEL-TOGGLE] Market Structure Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
             return true;
          }
@@ -186,6 +214,7 @@ public:
          {
             bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_LIQUIDITY];
             m_visualizationEngine.SetLayerVisible(LAYER_LIQUIDITY, !cur);
+            RefreshVisuals();
             PrintFormat("[SENTINEL-TOGGLE] Liquidity Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
             return true;
          }
@@ -193,6 +222,7 @@ public:
          {
             bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_ORDER_BLOCKS];
             m_visualizationEngine.SetLayerVisible(LAYER_ORDER_BLOCKS, !cur);
+            RefreshVisuals();
             PrintFormat("[SENTINEL-TOGGLE] Order Blocks Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
             return true;
          }
@@ -200,6 +230,7 @@ public:
          {
             bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_FVG];
             m_visualizationEngine.SetLayerVisible(LAYER_FVG, !cur);
+            RefreshVisuals();
             PrintFormat("[SENTINEL-TOGGLE] Fair Value Gaps Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
             return true;
          }

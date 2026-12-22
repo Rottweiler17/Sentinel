@@ -79,5 +79,4 @@ struct SStructureStats
    int totalCHOCHDetected;
    int majorSwingsCount;
    int minorSwingsCount;
-   double structureQualityScore;
 };

@@ -17,18 +17,19 @@ private:
 public:
    CBOSDetector() : m_nextBOSId(1) {}
 
-   /// @brief Evaluates current bar close against last swing point for BOS.
-   bool DetectBOS(const SBarData &currentBar, const SSwingPoint &lastSwing, ENUM_TREND_TYPE currentTrend, SBOSData &outBOS)
+   /// @brief Evaluates a CLOSED bar against the active swing for BOS.
+   /// @note With no established trend (TREND_UNKNOWN) the first break sets the direction and is reported as BOS.
+   bool DetectBOS(const SBarData &closedBar, const SSwingPoint &lastSwing, ENUM_TREND_TYPE currentTrend, SBOSData &outBOS)
    {
-      if(!CStructureValidator::IsValidSwing(lastSwing)) return false;
+      if(!CStructureValidator::IsValidSwing(lastSwing) || lastSwing.isBroken) return false;
 
       // Bullish Continuation BOS
-      if(currentTrend == TREND_BULLISH && lastSwing.type == SWING_TYPE_HIGH && currentBar.close > lastSwing.price)
+      if(currentTrend != TREND_BEARISH && lastSwing.type == SWING_TYPE_HIGH && closedBar.close > lastSwing.price)
       {
          outBOS.id               = m_nextBOSId++;
          outBOS.type             = BREAK_BOS_BULLISH;
-         outBOS.time             = currentBar.time;
-         outBOS.breakPrice       = currentBar.close;
+         outBOS.time             = closedBar.time;
+         outBOS.breakPrice       = closedBar.close;
          outBOS.brokenSwingPrice = lastSwing.price;
          outBOS.timeframe        = lastSwing.timeframe;
          outBOS.isMajor          = true;
@@ -36,12 +37,12 @@ public:
       }
 
       // Bearish Continuation BOS
-      if(currentTrend == TREND_BEARISH && lastSwing.type == SWING_TYPE_LOW && currentBar.close < lastSwing.price)
+      if(currentTrend != TREND_BULLISH && lastSwing.type == SWING_TYPE_LOW && closedBar.close < lastSwing.price)
       {
          outBOS.id               = m_nextBOSId++;
          outBOS.type             = BREAK_BOS_BEARISH;
-         outBOS.time             = currentBar.time;
-         outBOS.breakPrice       = currentBar.close;
+         outBOS.time             = closedBar.time;
+         outBOS.breakPrice       = closedBar.close;
          outBOS.brokenSwingPrice = lastSwing.price;
          outBOS.timeframe        = lastSwing.timeframe;
          outBOS.isMajor          = true;

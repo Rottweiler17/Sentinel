@@ -64,6 +64,16 @@ public:
       return true;
    }
 
+   /// @brief Replaces an existing element in place (same indexing as Get: 0 = newest).
+   bool Set(int index, const T &item)
+   {
+      if(index < 0 || index >= m_count)
+         return false;
+
+      m_buffer[(m_head - 1 - index + m_capacity * 2) % m_capacity] = item;
+      return true;
+   }
+
    /// @brief Peeks at element by index without modifying buffer state.
    bool Peek(int index, T &outItem) const
    {

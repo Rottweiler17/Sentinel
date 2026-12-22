@@ -39,10 +39,14 @@ struct SStructureSnapshot
    // Structural Break State
    SBOSData          latestBOS;
    SCHOCHData        latestCHOCH;
-   ENUM_BREAK_TYPE   lastBreakType;
+   ENUM_BREAK_TYPE   lastBreakType;    ///< Break on the most recently closed bar, else BREAK_NONE
 
-   // Statistics & Quality
-   double            structureQuality;
+   // Totals since the engine was (re)initialized. The recent* buffers above hold only the newest few.
+   int               totalMajorSwings;
+   int               totalMinorSwings;
+   int               totalBOS;
+   int               totalCHOCH;
+   int               barsProcessed;    ///< Closed bars analysed, history included
    datetime          timestamp;
    ENUM_TIMEFRAMES   timeframe;
 
@@ -60,7 +64,17 @@ struct SStructureSnapshot
       recentBOSCount    = 0;
       recentCHOCHCount  = 0;
       lastBreakType     = BREAK_NONE;
-      structureQuality  = 0.0;
+      totalMajorSwings  = 0;
+      totalMinorSwings  = 0;
+      totalBOS          = 0;
+      totalCHOCH        = 0;
+      barsProcessed     = 0;
+      ZeroMemory(latestSwingHigh);
+      ZeroMemory(latestSwingLow);
+      ZeroMemory(previousSwingHigh);
+      ZeroMemory(previousSwingLow);
+      ZeroMemory(latestBOS);
+      ZeroMemory(latestCHOCH);
       timestamp         = 0;
       timeframe         = PERIOD_CURRENT;
    }

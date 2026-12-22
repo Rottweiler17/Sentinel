@@ -26,16 +26,26 @@ class CMarketStateMachine
 private:
    ENUM_MARKET_STATE m_currentState;
    ENUM_MARKET_STATE m_previousState;
+   ENUM_TREND_TYPE   m_lastDirection;   ///< Last directional trend seen before a range
 
 public:
    CMarketStateMachine()
-      : m_currentState(STATE_UNKNOWN), m_previousState(STATE_UNKNOWN)
+      : m_currentState(STATE_UNKNOWN), m_previousState(STATE_UNKNOWN), m_lastDirection(TREND_UNKNOWN)
    {}
+
+   void Reset()
+   {
+      m_currentState  = STATE_UNKNOWN;
+      m_previousState = STATE_UNKNOWN;
+      m_lastDirection = TREND_UNKNOWN;
+   }
 
    /// @brief Evaluates market state based on trends and structural breaks.
    ENUM_MARKET_STATE EvaluateState(ENUM_TREND_TYPE extTrend, ENUM_TREND_TYPE intTrend, ENUM_BREAK_TYPE lastBreak)
    {
       m_previousState = m_currentState;
+      if(extTrend == TREND_BULLISH || extTrend == TREND_BEARISH)
+         m_lastDirection = extTrend;
 
       if(extTrend == TREND_BULLISH)
       {
@@ -57,7 +67,8 @@ public:
       }
       else if(extTrend == TREND_NEUTRAL)
       {
-         m_currentState = STATE_ACCUMULATION;
+         // Labels only where the range formed (after a rise or not); not a forecast of its outcome
+         m_currentState = (m_lastDirection == TREND_BULLISH) ? STATE_DISTRIBUTION : STATE_ACCUMULATION;
       }
       else
       {

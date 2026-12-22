@@ -15,7 +15,9 @@ public:
    static ENUM_TREND_TYPE EvaluateTrend(const SSwingPoint &lastHigh, const SSwingPoint &prevHigh,
                                         const SSwingPoint &lastLow,  const SSwingPoint &prevLow)
    {
-      if(lastHigh.type == SWING_TYPE_NONE || lastLow.type == SWING_TYPE_NONE)
+      // A sequence needs two swings on each side
+      if(lastHigh.type == SWING_TYPE_NONE || lastLow.type == SWING_TYPE_NONE ||
+         prevHigh.type == SWING_TYPE_NONE || prevLow.type == SWING_TYPE_NONE)
          return TREND_UNKNOWN;
 
       // Higher High and Higher Low = Bullish Trend

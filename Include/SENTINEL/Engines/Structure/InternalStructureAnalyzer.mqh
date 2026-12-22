@@ -23,5 +23,7 @@ public:
       m_internalTrend = CTrendAnalyzer::EvaluateTrend(lastMinorHigh, prevMinorHigh, lastMinorLow, prevMinorLow);
    }
 
+   void Reset() { m_internalTrend = TREND_UNKNOWN; }
+
    ENUM_TREND_TYPE InternalTrend() const { return m_internalTrend; }
 };

@@ -91,6 +91,7 @@ public:
    {
       m_renderingManager.GetLayerManager().SetLayerVisible(layer, visible);
       m_config.overlayEnabled[(int)layer] = visible;
+      m_renderingManager.Invalidate();
    }
 
    /// @brief Toggles Validation Mode.

@@ -17,6 +17,17 @@ private:
    SRenderObject m_pool[MAX_OBJECT_POOL_SIZE];
    int           m_activeCount;
    long          m_chartId;
+   string        m_drawnNames[];   ///< Objects put on the chart by the previous flush
+
+   bool IsActiveName(const string name, int likelyIndex) const
+   {
+      if(likelyIndex < m_activeCount && m_pool[likelyIndex].name == name)
+         return true; // Usual case: same layout as the previous frame
+      for(int i = 0; i < m_activeCount; i++)
+         if(m_pool[i].name == name)
+            return true;
+      return false;
+   }
 
 public:
    CObjectPoolRenderer() : m_activeCount(0), m_chartId(0)
@@ -75,11 +86,19 @@ public:
       return true;
    }
 
-   /// @brief Flushes pooled objects onto the chart.
+   /// @brief Flushes pooled objects onto the chart and removes those no longer in use.
    void Flush()
    {
+      for(int d = 0; d < ArraySize(m_drawnNames); d++)
+      {
+         if(!IsActiveName(m_drawnNames[d], d))
+            CChartObjectManager::DeleteObject(m_chartId, m_drawnNames[d]);
+      }
+
+      ArrayResize(m_drawnNames, m_activeCount, MAX_OBJECT_POOL_SIZE);
       for(int i = 0; i < m_activeCount; i++)
       {
+         m_drawnNames[i] = m_pool[i].name;
          if(m_pool[i].active)
             CChartObjectManager::RenderObject(m_chartId, m_pool[i]);
       }
@@ -89,6 +108,7 @@ public:
    void Purge()
    {
       CChartObjectManager::PurgeAll(m_chartId);
+      ArrayResize(m_drawnNames, 0);
       ClearPool();
    }
 

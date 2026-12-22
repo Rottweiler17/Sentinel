@@ -59,6 +59,9 @@ public:
       return true;
    }
 
+   /// @brief Forces the next RenderFrame to redraw even if market data has not changed.
+   void Invalidate() { m_lastSequenceRendered = 0; }
+
    /// @brief Purges chart objects.
    void Purge()
    {

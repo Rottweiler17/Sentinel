@@ -190,6 +190,42 @@ This log persistently records all user questions, technical discussions, archite
 
 ---
 
+### Repository Audit & Claude Code Takeover (Dec 22, 2026)
+- **Owner request**: Take over engineering responsibility; audit the full repository before writing any features; recommend the next task from actual findings.
+- **Investigated**: All engines, the app, visualization, tests, phase specs and the deployed MT5 copy, at commit `ad43386`.
+- **Files created**: `docs/PROJECT_STATUS_AUDIT.md` (full findings and evidence). No source code changed.
+- **Tests performed**: MetaEditor build 6380 on a scratch copy. App: 0 errors, 1 warning. Engines/modules: 9 of 16 compile. Test files: 5 of 23 compile, and none has an entry point. Structure logic also ported to Python and run on synthetic prices.
+- **Not performed**: MT5 runtime, Strategy Tester, or real-data validation.
+- **Key findings**:
+  - Data, Context, Zone, Volume, Order Flow, Feature and Decision do not compile and are not in the app pipeline.
+  - Structure repeats BOS/CHOCH every tick, cannot turn bearish live, and confirms swings one candle early.
+  - The Sprint 1 panel values (20 swings, 10 BOS, 100% quality) are display limits and a capped ratio, not measurements.
+  - FVG and Order Block detection cannot fire in the app because their inputs are never set.
+- **Correction to earlier entries**: "COMPLETED"/"VERIFIED" for Phases 2-14 did not include a successful compile of the seven modules above or their tests.
+- **Next recommended task**: Fill the market snapshot, then fix and test the Structure engine (audit section 9). Approved by owner; see next entry.
+
+---
+
+### Structure Engine Correctness Fixes (Dec 22, 2026)
+- **Owner request**: "Start the fixes" (audit section 9).
+- **Implemented**:
+  - Structure engine now analyses closed candles only, with one code path for history and live data. Audit defects S1-S11 fixed.
+  - App fills the full market snapshot. Panel shows real totals instead of a quality percentage.
+  - Turning a layer off now removes its drawings immediately.
+- **Files added**: `Include/SENTINEL/Tests/StructureValidationTest.mqh`, `Apps/SentinelTests/SentinelStructureTests.mq5`.
+- **Files modified**: 13 under `Engines/Structure/`, `Memory/RingBuffer.mqh`, three under `Visualization/`, `SentinelAppEngine.mqh`, `SentinelAppMenu.mqh`.
+- **Decisions**: Breaks need a candle close. CHOCH reverses the trend. Two highs and two lows without a break is a range. `structureQuality` removed because it measured nothing. Full rules are in the audit document.
+- **Tests performed** (isolated MT5 terminal, no account):
+  - 20 of 20 Structure tests pass. Four defects reintroduced on purpose were each caught.
+  - Live feed with gaps, price spikes and repeated ticks gave the same result as a fresh load on a synthetic symbol.
+  - Indicator loaded, drew 60 objects and removed them all when detached.
+- **Compilation**: App 0 errors, 1 warning (no indicator plot). Test script 0 errors, 0 warnings. No module that compiled before was broken.
+- **Not performed**: Real XAUUSD data, Strategy Tester, precision/recall.
+- **Installed in MT5** (owner approved): terminal `056E42FA...`, app and test script both compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-22` (272 files, verified).
+- **Next recommended task**: Check Structure on XAUUSD M5/H1, then repair the seven non-compiling modules.
+
+---
+
 ## Future Action Items & Developer Testing Protocol
 - **Official Developer Environment Established**: All future framework testing, snapshot validation, and empirical analysis on XAUUSD historical data will be performed through `Apps/SentinelDeveloper/SentinelDeveloper.mq5`.
 - Continue logging all user questions and feature requests in this file.

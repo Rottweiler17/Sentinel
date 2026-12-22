@@ -11,11 +11,12 @@
 class CSwingClassifier
 {
 public:
-   /// @brief Classifies a swing candidate.
+   /// @brief Classifies a swing candidate against the previous major swing of the SAME type.
+   /// @note barIndex must be a chronological bar number, not a series shift (a shift changes every bar).
    static bool IsMajorSwing(const SSwingPoint &candidate, const SSwingPoint &lastMajorSwing, int swingLength)
    {
-      if(lastMajorSwing.type == SWING_TYPE_NONE)
-         return true;
+      if(lastMajorSwing.type != candidate.type)
+         return true; // No earlier major swing on this side yet
 
       // Higher high or lower low relative to last major swing confirms Major status
       if(candidate.type == SWING_TYPE_HIGH && candidate.price > lastMajorSwing.price)

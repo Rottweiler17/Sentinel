@@ -44,6 +44,27 @@ public:
    bool GetBOS(int index, SBOSData &outBOS)             const { return m_bosHistory.Get(index, outBOS); }
    bool GetCHOCH(int index, SCHOCHData &outCHOCH)       const { return m_chochHistory.Get(index, outCHOCH); }
 
+   /// @brief Marks every unbroken major swing that a candle closed through as broken.
+   void MarkBrokenSwings(double closePrice, datetime breakTime)
+   {
+      int count = m_majorSwings.Size();
+      for(int i = 0; i < count; i++)
+      {
+         SSwingPoint swing;
+         if(!m_majorSwings.Get(i, swing) || swing.isBroken)
+            continue;
+
+         bool crossed = (swing.type == SWING_TYPE_HIGH && closePrice > swing.price) ||
+                        (swing.type == SWING_TYPE_LOW  && closePrice < swing.price);
+         if(!crossed)
+            continue;
+
+         swing.isBroken  = true;
+         swing.breakTime = breakTime;
+         m_majorSwings.Set(i, swing);
+      }
+   }
+
    int MajorSwingsCount() const { return m_majorSwings.Size(); }
    int MinorSwingsCount() const { return m_minorSwings.Size(); }
    int BOSCount()         const { return m_bosHistory.Size(); }
