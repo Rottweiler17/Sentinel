@@ -15,7 +15,7 @@
 
 /// @class CContextEngine
 /// @brief Master Context Engine. Aggregates all analytics snapshots into a unified, immutable MarketContext.
-class CContextEngine : public CBaseEngine, public IContextEngine
+class CContextEngine : public CBaseEngine
 {
 private:
    CContextBuilder    m_builder;
@@ -57,12 +57,12 @@ public:
                               const SFeatureSnapshot &featuresSnap,
                               const SDecisionSnapshot &decisionsSnap,
                               const SOrderBlockSnapshot &orderBlocksSnap,
-                              const SFVGSnapshot &fvgsSnap) override
+                              const SFVGSnapshot &fvgsSnap)
    {
       if(!m_isEnabled) return;
 
       m_contextSequence++;
-      ulong newContextId = (ulong)marketSnap.time_msc + m_contextSequence;
+      ulong newContextId = (ulong)marketSnap.time + m_contextSequence;
 
       // Assemble unified immutable context
       m_currentContext = m_builder.StartNew(newContextId, m_lastContextId, m_contextSequence, marketSnap.time)
@@ -97,7 +97,8 @@ public:
       m_lastContextId = newContextId;
    }
 
-   virtual const SMarketContext* GetContext() const override { return &m_currentContext; }
+   bool GetContext(SMarketContext &context) const { context = m_currentContext; return true; }
+   SMarketContext GetContext() const { return m_currentContext; }
 
    CContextCache* Cache() { return &m_cache; }
 };

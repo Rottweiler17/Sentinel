@@ -13,6 +13,7 @@ class CLiquidityStatistics
 {
 private:
    SLiquidityStats m_stats;
+   bool            m_recentSwept[10]; ///< Outcome of the last finished levels, overwritten in turn
 
 public:
    CLiquidityStatistics()
@@ -24,15 +25,22 @@ public:
    {
       m_stats.totalPoolsDetected++;
       m_stats.activePoolsCount++;
-      RecalculateQuality();
    }
 
-   void RecordSweep()
+   /// @brief Records a level that is finished: swept, or broken by a close beyond it.
+   void RecordFinished(bool swept)
    {
-      m_stats.totalSweepsDetected++;
-      if(m_stats.activePoolsCount > 0) m_stats.activePoolsCount--;
+      int size = ArraySize(m_recentSwept);
+      m_recentSwept[m_stats.consumedPoolsCount % size] = swept;
       m_stats.consumedPoolsCount++;
-      RecalculateQuality();
+      m_stats.activePoolsCount--;
+      if(swept)
+         m_stats.totalSweepsDetected++;
+
+      int count = 0;
+      for(int i = 0; i < size; i++)
+         if(m_recentSwept[i]) count++;
+      m_stats.liquidityQualityScore = CLiquidityStrengthAnalyzer::CalculateQualityScore(count, size);
    }
 
    bool GetStats(SLiquidityStats &stats) const { stats = m_stats; return true; }
@@ -40,18 +48,7 @@ public:
 
    void Reset()
    {
-      m_stats.totalPoolsDetected    = 0;
-      m_stats.totalSweepsDetected   = 0;
-      m_stats.activePoolsCount      = 0;
-      m_stats.consumedPoolsCount    = 0;
-      m_stats.liquidityQualityScore = 100.0;
-   }
-
-private:
-   void RecalculateQuality()
-   {
-      m_stats.liquidityQualityScore = CLiquidityStrengthAnalyzer::CalculateQualityScore(
-         m_stats.totalPoolsDetected, m_stats.totalSweepsDetected, m_stats.activePoolsCount
-      );
+      ZeroMemory(m_stats);
+      ArrayInitialize(m_recentSwept, false);
    }
 };

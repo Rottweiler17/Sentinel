@@ -17,7 +17,7 @@
 /// @class COrderFlowEngine
 /// @brief Master Order Flow Approximation Engine. Calculates framework-derived pressure, initiative, and participation estimates.
 /// @note DISCLAIMER: Produces framework-derived estimates based on MT5 inputs. Does not claim to provide exchange level order flow.
-class COrderFlowEngine : public CBaseEngine, public IOrderFlowEngine, public IEventListener
+class COrderFlowEngine : public CBaseEngine
 {
 private:
    COrderFlowConfiguration m_config;
@@ -50,7 +50,7 @@ public:
 
       if(m_eventBusRef != NULL)
       {
-         m_eventBusRef.Subscribe(EVENT_MKT_TICK, this);
+         m_eventBusRef.Subscribe(EVENT_MKT_TICK, (IEventListener*)GetPointer(this));
       }
 
       CLogger::Info(m_engineName, "OrderFlowEngine initialized successfully.");
@@ -64,7 +64,7 @@ public:
    }
 
    /// @brief Primary pipeline update loop.
-   virtual void ProcessOrderFlow(const SMarketContext &context) override
+   virtual void ProcessOrderFlow(const SMarketContext &context)
    {
       if(!m_isEnabled || context.marketData.bid <= 0.0) return;
 
@@ -110,5 +110,6 @@ public:
       m_lastSnapshotId = newSnapshotId;
    }
 
-   virtual const SOrderFlowSnapshot* GetSnapshot() const override { return &m_currentSnapshot; }
+   bool GetSnapshot(SOrderFlowSnapshot &snapshot) const { snapshot = m_currentSnapshot; return true; }
+   SOrderFlowSnapshot GetSnapshot() const { return m_currentSnapshot; }
 };

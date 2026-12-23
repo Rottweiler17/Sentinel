@@ -30,24 +30,23 @@ public:
       ArrayInitialize(m_history, 0.0);
    }
 
+   /// @brief Adds one candle to the rolling window only.
+   void AddToWindow(double volume)
+   {
+      if(m_count < m_period)
+         m_count++;
+      else
+         m_rollingSum -= m_history[m_currentIndex];
+
+      m_rollingSum += volume;
+      m_history[m_currentIndex] = volume;
+      m_currentIndex = (m_currentIndex + 1) % m_period;
+   }
+
    void Update(double volume, datetime timeVal, int sessionId)
    {
-      // 1. Rolling average volume calculation
-      if(m_count < m_period)
-      {
-         m_rollingSum += volume;
-         m_history[m_currentIndex] = volume;
-         m_currentIndex = (m_currentIndex + 1) % m_period;
-         m_count++;
-      }
-      else
-      {
-         m_rollingSum = m_rollingSum - m_history[m_currentIndex] + volume;
-         m_history[m_currentIndex] = volume;
-         m_currentIndex = (m_currentIndex + 1) % m_period;
-      }
+      AddToWindow(volume);
 
-      // 2. Daily volume reset / accumulation
       MqlDateTime dt;
       TimeToStruct(timeVal, dt);
       datetime dayStart = timeVal - (dt.hour * 3600 + dt.min * 60 + dt.sec);
@@ -73,6 +72,24 @@ public:
          m_sessionVolume += volume;
       }
    }
+
+   /// @brief Sets the window length and empties it.
+   void SetPeriod(int period)
+   {
+      m_period = (period > 0 ? period : 20);
+      ArrayResize(m_history, m_period);
+      ClearWindow();
+   }
+
+   void ClearWindow()
+   {
+      ArrayInitialize(m_history, 0.0);
+      m_rollingSum   = 0.0;
+      m_currentIndex = 0;
+      m_count        = 0;
+   }
+
+   int Period() const { return m_period; }
 
    double RollingAverage() const
    {

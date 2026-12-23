@@ -26,6 +26,12 @@ public:
       : m_eqhDetector(tolerancePips), m_eqlDetector(tolerancePips)
    {}
 
+   void SetTolerance(double pips)
+   {
+      m_eqhDetector.SetTolerance(pips);
+      m_eqlDetector.SetTolerance(pips);
+   }
+
    CEqualHighDetector* EQH() { return &m_eqhDetector; }
    CEqualLowDetector* EQL()  { return &m_eqlDetector; }
    CBuySideLiquidityDetector* BSL() { return &m_bslDetector; }

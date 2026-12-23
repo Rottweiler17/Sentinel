@@ -113,17 +113,18 @@ public:
       // 2. Liquidity Layer (BSL/SSL Sweeps)
       if(layerManager.IsLayerVisible(LAYER_LIQUIDITY))
       {
-         if(context.liquidity.sweepDirection == SWEEP_BULLISH)
+         SLiquiditySweep sweep = context.liquidity.latestSweep; // Drawn on the candle that made it
+         if(sweep.sweepType == SWEEP_BULLISH)
          {
-            int objIdx = pool.AcquireObject(LAYER_LIQUIDITY, OBJ_ARROW, "SSLSweep");
+            int objIdx = pool.AcquireObject(LAYER_LIQUIDITY, OBJ_ARROW_UP, "SSLSweep");
             if(objIdx >= 0)
-               pool.SetObjectDetails(objIdx, now, lowPrice, 0, 0.0, palette.bullish, 2, "Bullish Sweep");
+               pool.SetObjectDetails(objIdx, sweep.sweepTime, sweep.sweepPrice, 0, 0.0, palette.bullish, 2, "Bullish Sweep");
          }
-         if(context.liquidity.sweepDirection == SWEEP_BEARISH)
+         if(sweep.sweepType == SWEEP_BEARISH)
          {
-            int objIdx = pool.AcquireObject(LAYER_LIQUIDITY, OBJ_ARROW, "BSLSweep");
+            int objIdx = pool.AcquireObject(LAYER_LIQUIDITY, OBJ_ARROW_DOWN, "BSLSweep");
             if(objIdx >= 0)
-               pool.SetObjectDetails(objIdx, now, highPrice, 0, 0.0, palette.bearish, 2, "Bearish Sweep");
+               pool.SetObjectDetails(objIdx, sweep.sweepTime, sweep.sweepPrice, 0, 0.0, palette.bearish, 2, "Bearish Sweep");
          }
       }
 

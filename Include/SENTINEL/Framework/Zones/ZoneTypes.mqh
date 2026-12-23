@@ -80,5 +80,29 @@ struct SGenericZone
    }
 
    /// @brief Gets zone height in price units.
+   /// @brief True while the zone still counts: untouched or touched, but not broken.
+   bool IsLive() const
+   {
+      return (lifecycleState == ZONE_LIFECYCLE_ACTIVE || lifecycleState == ZONE_LIFECYCLE_RETESTED);
+   }
+
+   bool IsFloor()   const { return (category == ZONE_CATEGORY_DEMAND || category == ZONE_CATEGORY_SUPPORT); }
+   bool IsCeiling() const { return (category == ZONE_CATEGORY_SUPPLY || category == ZONE_CATEGORY_RESISTANCE); }
+
+   void Reset()
+   {
+      id = 0; mergedIntoId = 0;
+      category       = ZONE_CATEGORY_UNKNOWN;
+      lifecycleState = ZONE_LIFECYCLE_CREATED;
+      priority       = ZONE_PRIORITY_LOW;
+      timeframe      = PERIOD_CURRENT;
+      upperPrice = 0.0; lowerPrice = 0.0; midPrice = 0.0;
+      creationTime   = 0;
+      ZeroMemory(creationCandle);
+      strength = 0.0; confidence = 0.0;
+      touchCount = 0; retestCount = 0; mergeCount = 0;
+      metadataJson   = "";
+   }
+
    double Height() const { return MathAbs(upperPrice - lowerPrice); }
 };

@@ -111,7 +111,9 @@ public:
 
       // 1. Update Market Data Snapshot
       m_context.sequenceNumber = ++m_sequenceNumber;
-      m_context.timestamp      = TimeCurrent();
+      m_context.timestamp      = (datetime)SymbolInfoInteger(_Symbol, SYMBOL_TIME); // This chart's own clock
+      if(m_context.timestamp == 0)
+         m_context.timestamp   = TimeCurrent();
       m_context.marketData.sequenceNumber      = m_sequenceNumber;
       m_context.marketData.time                = m_context.timestamp;
       m_context.marketData.bid                 = SymbolInfoDouble(_Symbol, SYMBOL_BID);

@@ -41,13 +41,13 @@ public:
       }
 
       // 2. Score mapping
-      CScoringEngine::CalculateScores(features, trendScore, liqScore, volScore, orderFlowScore, sessionScore, overallScore);
+      CScoringEngine::CalculateScores(features, config.UseLiquidity(), trendScore, liqScore, volScore, orderFlowScore, sessionScore, overallScore);
 
       // 3. Confidence mapping
       confidence = CConfidenceEngine::CalculateConfidence(features);
 
       // 4. Confluence mapping
-      confluence = CConfluenceEngine::CalculateConfluence(trendScore, liqScore, volScore, orderFlowScore, sessionScore);
+      confluence = CScoreAgreementCalculator::CalculateConfluence(overallScore, config.UseLiquidity(), trendScore, liqScore, volScore, orderFlowScore, sessionScore);
 
       // 5. Derive recommendations
       recommend = CRecommendationEngine::DeriveRecommendation(overallScore, confluence, config);

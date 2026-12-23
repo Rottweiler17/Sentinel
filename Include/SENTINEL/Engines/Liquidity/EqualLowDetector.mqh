@@ -19,6 +19,8 @@ public:
       : m_tolerancePips(tolerancePips > 0.0 ? tolerancePips : 3.0), m_nextPoolId(1)
    {}
 
+   void SetTolerance(double pips) { if(pips > 0.0) m_tolerancePips = pips; }
+
    /// @brief Evaluates two swing lows for Equal Low (EQL) alignment.
    bool DetectEQL(const SSwingPoint &low1, const SSwingPoint &low2, double pointVal, SLiquidityPool &outPool)
    {

@@ -18,10 +18,12 @@
 /// 2. Lifecycle: Transitions zone states (Created, Validated, Active, Retested, Merged, Mitigated, Consumed, Expired).
 /// 3. Overlap Merging: Consolidates overlapping zones based on configurable overlap tolerances.
 /// 4. Lookup: Fast O(1) repository queries.
-interface IZoneEngine : public IEngine
+class IZoneEngine
 {
 public:
-   virtual const SZoneSnapshot* GetSnapshot() const = 0;
+   virtual ~IZoneEngine() {}
+   virtual bool GetSnapshot(SZoneSnapshot &snapshot) const = 0;
+   virtual SZoneSnapshot GetSnapshot() const = 0;
    virtual void ProcessZones(const SMarketDataSnapshot &marketSnap, 
                              const SStructureSnapshot &structSnap, 
                              const SLiquiditySnapshot &liqSnap) = 0;

@@ -12,7 +12,7 @@
 class CZoneEvents
 {
 public:
-   static SSentinelEvent CreateZoneEvent(ENUM_EVENT_TYPE eventType, const SGenericZone &zone)
+   static SSentinelEvent CreateZoneEvent(ENUM_SENTINEL_EVENT_TYPE eventType, const SGenericZone &zone)
    {
       SSentinelEvent event;
       event.type       = eventType;

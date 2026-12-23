@@ -19,10 +19,9 @@ public:
 
    void Collect(const SMarketContext &context)
    {
-      m_currentTickVolume = context.marketData.currentTick.volume;
-      m_currentRealVolume = context.marketData.currentTick.volume_real;
-      if(m_currentRealVolume <= 0.0)
-         m_currentRealVolume = (double)m_currentTickVolume;
+      // Closed candle: the volume of a single tick is always 0 on most FX/CFD symbols
+      m_currentTickVolume = context.marketData.previousCandle.tick_volume;
+      m_currentRealVolume = (double)m_currentTickVolume; // Same unit as the rolling average
    }
 
    long CurrentTickVolume() const { return m_currentTickVolume; }

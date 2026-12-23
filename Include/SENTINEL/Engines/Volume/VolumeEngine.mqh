@@ -17,7 +17,7 @@
 
 /// @class CVolumeEngine
 /// @brief Master Volume Engine. Collects tick and real volume feeds and tracks rolling average metrics and spike states.
-class CVolumeEngine : public CBaseEngine, public IVolumeEngine, public IEventListener
+class CVolumeEngine : public CBaseEngine
 {
 private:
    CVolumeConfiguration m_config;
@@ -28,13 +28,15 @@ private:
 
    ulong                m_snapshotSequence;
    ulong                m_lastSnapshotId;
+   datetime             m_lastCandleTime;   ///< Newest closed candle already counted
 
 public:
    CVolumeEngine()
       : CBaseEngine("VolumeEngine"),
         m_stats(20),
         m_snapshotSequence(0),
-        m_lastSnapshotId(0)
+        m_lastSnapshotId(0),
+        m_lastCandleTime(0)
    {
       m_currentSnapshot.Reset();
    }
@@ -55,10 +57,11 @@ public:
 
       m_config.SetRollingAveragePeriod(avgPeriod);
       m_config.SetVolumeSpikeMultiplier(spikeMultiplier);
+      m_stats.SetPeriod(m_config.RollingAveragePeriod());
 
       if(m_eventBusRef != NULL)
       {
-         m_eventBusRef.Subscribe(EVENT_MKT_TICK, this);
+         m_eventBusRef.Subscribe(EVENT_MKT_TICK, (IEventListener*)GetPointer(this));
       }
 
       CLogger::Info(m_engineName, "VolumeEngine initialized.");
@@ -72,17 +75,22 @@ public:
    }
 
    /// @brief Processes volume calculations from MarketContext snapshots.
-   virtual void ProcessVolume(const SMarketContext &context) override
+   virtual void ProcessVolume(const SMarketContext &context)
    {
       if(!m_isEnabled || context.marketData.bid <= 0.0) return;
 
       // 1. Collect current volume details
+      SBarData candle = context.marketData.previousCandle;
+      if(candle.time <= m_lastCandleTime) return; // Each closed candle counts once
+      m_lastCandleTime = candle.time;
+
       m_collector.Collect(context);
       double curVolume = m_collector.CurrentRealVolume();
 
-      // 2. Update stats and rolling averages
-      m_stats.Update(curVolume, context.marketData.time, (int)context.session.currentSession);
+      // Compare with the candles before this one, so a spike does not dilute its own average
+      LoadWindowFromHistory(context.marketData, candle.time);
       double avgVol = m_stats.RollingAverage();
+      m_stats.Update(curVolume, candle.time, (int)context.session.currentSession);
 
       // 3. Analyze volume states (spike, compression, etc.) and RVol
       ENUM_VOLUME_STATE volState = CTickVolumeAnalyzer::AnalyzeState(curVolume, avgVol, m_config);
@@ -121,5 +129,25 @@ public:
       m_lastSnapshotId = newSnapshotId;
    }
 
-   virtual const SVolumeSnapshot* GetSnapshot() const override { return &m_currentSnapshot; }
+   bool GetSnapshot(SVolumeSnapshot &snapshot) const { snapshot = m_currentSnapshot; return true; }
+   SVolumeSnapshot GetSnapshot() const { return m_currentSnapshot; }
+
+private:
+   /// @brief Rebuilds the average from chart history, so a reload or missed candles give the same value.
+   /// @note Without a symbol or enough history the window simply grows candle by candle.
+   void LoadWindowFromHistory(const SMarketDataSnapshot &marketData, datetime candleTime)
+   {
+      if(marketData.symbol == "") return;
+      int shift = iBarShift(marketData.symbol, marketData.timeframe, candleTime, true);
+      if(shift < 0) return;
+
+      MqlRates rates[];
+      ArraySetAsSeries(rates, false);
+      int copied = CopyRates(marketData.symbol, marketData.timeframe, shift + 1, m_stats.Period(), rates);
+      if(copied <= 0) return;
+
+      m_stats.ClearWindow();
+      for(int i = 0; i < copied; i++)
+         m_stats.AddToWindow((double)rates[i].tick_volume);
+   }
 };

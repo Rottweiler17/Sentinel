@@ -34,6 +34,7 @@ private:
 
    SMarketDataSnapshot   m_currentSnapshot;
    datetime              m_lastBarTime;
+   ulong                 m_snapshotSequence;
 
 public:
    CDataEngine(CTickEngine *tickEngine = NULL, 
@@ -47,7 +48,8 @@ public:
         m_tfManagerRef(tfMgr),
         m_historyCacheRef(historyCache),
         m_timeSyncRef(timeSync),
-        m_lastBarTime(0)
+        m_lastBarTime(0),
+        m_snapshotSequence(0)
    {
       m_ownTickEngine   = (m_tickEngineRef == NULL);   if(m_ownTickEngine)   m_tickEngineRef   = new CTickEngine();
       m_ownSymbolManager= (m_symbolManagerRef == NULL); if(m_ownSymbolManager) m_symbolManagerRef= new CSymbolManager();
@@ -79,7 +81,11 @@ public:
          tf = (ENUM_TIMEFRAMES)config.GetInt("timeframe", _Period);
       }
 
-      m_symbolManagerRef.InitSymbol(symbol);
+      if(!m_symbolManagerRef.InitSymbol(symbol))
+      {
+         CLogger::Error(m_engineName, StringFormat("Symbol '%s' has no price settings.", symbol));
+         return false;
+      }
       m_tfManagerRef.SetTimeframe(tf);
       m_tickEngineRef.Initialize(config, bus);
 
@@ -97,7 +103,9 @@ public:
       if(!m_isEnabled) return;
 
       // 1. Process tick through TickEngine
+      long failuresBefore = m_tickEngineRef.ValidationFailures();
       m_tickEngineRef.OnTick(tick);
+      if(m_tickEngineRef.ValidationFailures() != failuresBefore) return; // Rejected tick: keep the last good snapshot
 
       // 2. Update time synchronization
       m_timeSyncRef.Update();
@@ -108,7 +116,13 @@ public:
 
       CBarCache *barCache = m_historyCacheRef.GetCache(m_tfManagerRef.PrimaryTimeframe());
 
+      CDataSynchronization::UpdateLatest(m_symbolManagerRef.Symbol(), m_tfManagerRef.PrimaryTimeframe(), barCache);
+
+      ulong previousId = m_currentSnapshot.snapshotId;
       m_currentSnapshot.Reset();
+      m_currentSnapshot.sequenceNumber    = ++m_snapshotSequence;
+      m_currentSnapshot.snapshotId        = (ulong)latestTick.time + m_snapshotSequence;
+      m_currentSnapshot.parentId          = previousId;
       m_currentSnapshot.currentTick       = latestTick;
       m_currentSnapshot.bid               = latestTick.bid;
       m_currentSnapshot.ask               = latestTick.ask;
@@ -146,10 +160,9 @@ public:
          m_eventBusRef.Publish(event);
 
          // Check for new bar event
-         if(CTimeUtils::IsNewBar(m_lastBarTime, latestTick.time, m_tfManagerRef.PrimaryTimeframe()))
+         if(m_currentSnapshot.currentCandle.time > m_lastBarTime)
          {
-            m_lastBarTime = CTimeUtils::RoundToBarTime(latestTick.time, m_tfManagerRef.PrimaryTimeframe());
-            CDataSynchronization::SyncHistory(m_symbolManagerRef.Symbol(), m_tfManagerRef.PrimaryTimeframe(), barCache, 10);
+            m_lastBarTime = m_currentSnapshot.currentCandle.time;
 
             SSentinelEvent barEvent;
             barEvent.type      = EVENT_MKT_NEW_BAR;
@@ -164,7 +177,8 @@ public:
    }
 
    /// @brief Gets reference to the current immutable snapshot.
-   const SMarketDataSnapshot* GetSnapshot() const { return &m_currentSnapshot; }
+   bool GetSnapshot(SMarketDataSnapshot &snapshot) const { snapshot = m_currentSnapshot; return true; }
+   SMarketDataSnapshot GetSnapshot() const { return m_currentSnapshot; }
 
    CTickEngine* TickEngine() { return m_tickEngineRef; }
 

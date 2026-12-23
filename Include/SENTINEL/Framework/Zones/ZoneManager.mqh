@@ -33,37 +33,44 @@ public:
    }
 
    /// @brief Evaluates current bar for zone retest, mitigation, or consumption.
-   void UpdateZonesWithCandle(const SBarData &candle)
+   /// @brief Applies one closed candle to every live zone and stores the result.
+   void UpdateZonesWithCandle(const SBarData &candle, int &retested, int &consumed)
    {
-      if(m_cacheRef == NULL) return;
+      retested = 0;
+      consumed = 0;
+      if(m_cacheRef == NULL || m_lifecycleRef == NULL) return;
 
       int count = m_cacheRef.ActiveZonesCount();
       for(int i = 0; i < count; i++)
       {
          SGenericZone zone;
-         if(m_cacheRef.GetActiveZone(i, zone) && zone.lifecycleState == ZONE_LIFECYCLE_ACTIVE)
-         {
-            // Retest Check
-            if(candle.low <= zone.upperPrice && candle.high >= zone.lowerPrice)
-            {
-               zone.touchCount++;
-               zone.retestCount++;
-               if(m_lifecycleRef != NULL)
-                  m_lifecycleRef.TransitionState(zone, ZONE_LIFECYCLE_RETESTED);
-            }
+         if(!m_cacheRef.GetActiveZone(i, zone) || !zone.IsLive())
+            continue;
 
-            // Full Consumption Check
-            if((zone.category == ZONE_CATEGORY_DEMAND || zone.category == ZONE_CATEGORY_SUPPORT) && candle.close < zone.lowerPrice)
-            {
-               if(m_lifecycleRef != NULL)
-                  m_lifecycleRef.TransitionState(zone, ZONE_LIFECYCLE_CONSUMED);
-            }
-            else if((zone.category == ZONE_CATEGORY_SUPPLY || zone.category == ZONE_CATEGORY_RESISTANCE) && candle.close > zone.upperPrice)
-            {
-               if(m_lifecycleRef != NULL)
-                  m_lifecycleRef.TransitionState(zone, ZONE_LIFECYCLE_CONSUMED);
-            }
+         bool isTouched = (candle.low <= zone.upperPrice && candle.high >= zone.lowerPrice);
+         bool isBroken  = (zone.IsFloor() && candle.close < zone.lowerPrice) || (zone.IsCeiling() && candle.close > zone.upperPrice);
+         if(!isTouched && !isBroken)
+            continue;
+
+         if(isTouched)
+         {
+            zone.touchCount++;
+            zone.retestCount++;
          }
+
+         if(isBroken)
+         {
+            m_lifecycleRef.TransitionState(zone, ZONE_LIFECYCLE_CONSUMED);
+            m_cacheRef.AddExpiredZone(zone);
+            consumed++;
+         }
+         else if(m_lifecycleRef.TransitionState(zone, ZONE_LIFECYCLE_RETESTED))
+            retested++;
+
+         m_cacheRef.SetActiveZone(i, zone);
       }
+
+      if(consumed > 0)
+         m_cacheRef.RemoveDeadZones();
    }
 };

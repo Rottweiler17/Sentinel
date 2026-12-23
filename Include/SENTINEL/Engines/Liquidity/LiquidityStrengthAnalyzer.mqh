@@ -11,10 +11,10 @@
 class CLiquidityStrengthAnalyzer
 {
 public:
-   static double CalculateQualityScore(int totalPools, int sweptPools, int activePools)
+   /// @brief Share of finished levels that were swept (wick through, close back) rather than broken, 0 to 100.
+   /// @param window Always the divisor, so a few early sweeps cannot look strong
+   static double CalculateQualityScore(int sweptLevels, int window)
    {
-      if(totalPools <= 0) return 100.0;
-      double ratio = (double)sweptPools / (double)totalPools;
-      return MathMin(ratio * 100.0, 100.0);
+      return (window > 0) ? MathMin(100.0 * sweptLevels / window, 100.0) : 0.0;
    }
 };

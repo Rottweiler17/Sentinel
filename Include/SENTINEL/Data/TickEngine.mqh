@@ -36,7 +36,9 @@ public:
         m_lastMetricResetTime(0),
         m_ticksInCurrentSecond(0),
         m_ticksPerSecond(0.0)
-   {}
+   {
+      ZeroMemory(m_latestTick);
+   }
 
    /// @brief Processes real-time MT5 tick with validation and metric tracking.
    virtual void OnTick(const MqlTick &tick) override
@@ -71,7 +73,7 @@ public:
       m_latestTick.ask         = tick.ask;
       m_latestTick.last        = tick.last;
       m_latestTick.volume      = tick.volume;
-      m_latestTick.time_msc    = tick.time_msc;
+      m_latestTick.time_msc    = (datetime)tick.time_msc;
       m_latestTick.flags       = tick.flags;
       m_latestTick.volume_real = tick.volume_real;
 

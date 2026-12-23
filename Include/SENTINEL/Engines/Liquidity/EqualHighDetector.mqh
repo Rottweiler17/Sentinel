@@ -19,6 +19,8 @@ public:
       : m_tolerancePips(tolerancePips > 0.0 ? tolerancePips : 3.0), m_nextPoolId(1)
    {}
 
+   void SetTolerance(double pips) { if(pips > 0.0) m_tolerancePips = pips; }
+
    /// @brief Evaluates two swing highs for Equal High (EQH) alignment.
    bool DetectEQH(const SSwingPoint &high1, const SSwingPoint &high2, double pointVal, SLiquidityPool &outPool)
    {

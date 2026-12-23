@@ -14,6 +14,7 @@ public:
    static SMarketContext CreateContext(ulong id, ulong parentId, ulong seqNum, datetime timeVal)
    {
       SMarketContext context;
+      context.Reset();
       context.contextId      = id;
       context.parentId       = parentId;
       context.sequenceNumber = seqNum;

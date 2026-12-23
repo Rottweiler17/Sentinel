@@ -17,6 +17,7 @@ public:
    static SGenericZone CreateZone(ENUM_ZONE_CATEGORY cat, double upper, double lower, ENUM_TIMEFRAMES tf, datetime createTime)
    {
       SGenericZone zone;
+      zone.Reset();
       zone.id             = ++m_nextZoneId;
       zone.category       = cat;
       zone.lifecycleState = ZONE_LIFECYCLE_CREATED;

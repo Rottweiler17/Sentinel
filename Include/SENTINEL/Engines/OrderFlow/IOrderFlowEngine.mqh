@@ -16,9 +16,11 @@
 /// 2. Initiative: Identifies buyer/seller initiative pressure states.
 /// 3. Participation: Evaluates participation score rates.
 /// 4. Absorption: Evaluates absorption dynamics.
-interface IOrderFlowEngine : public IEngine
+class IOrderFlowEngine
 {
 public:
-   virtual const SOrderFlowSnapshot* GetSnapshot() const = 0;
+   virtual ~IOrderFlowEngine() {}
+   virtual bool GetSnapshot(SOrderFlowSnapshot &snapshot) const = 0;
+   virtual SOrderFlowSnapshot GetSnapshot() const = 0;
    virtual void ProcessOrderFlow(const SMarketContext &context) = 0;
 };

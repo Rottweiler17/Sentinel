@@ -16,9 +16,11 @@
 /// 2. Relative Volume: RVol ratio (current vs rolling average volume).
 /// 3. Vol State: Spike, compression, and dry-up state tracking.
 /// 4. Session & Daily Volume: Session/daily accumulated volumes.
-interface IVolumeEngine : public IEngine
+class IVolumeEngine
 {
 public:
-   virtual const SVolumeSnapshot* GetSnapshot() const = 0;
+   virtual ~IVolumeEngine() {}
+   virtual bool GetSnapshot(SVolumeSnapshot &snapshot) const = 0;
+   virtual SVolumeSnapshot GetSnapshot() const = 0;
    virtual void ProcessVolume(const SMarketContext &context) = 0;
 };

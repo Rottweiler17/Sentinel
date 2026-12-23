@@ -29,10 +29,10 @@ public:
 
       if(m_eventBusRef != NULL)
       {
-         ENUM_EVENT_TYPE evtType = EVENT_MKT_ZONE_CREATED;
+         ENUM_SENTINEL_EVENT_TYPE evtType = EVENT_MKT_ZONE_CREATED;
          if(newState == ZONE_LIFECYCLE_ACTIVE)    evtType = EVENT_MKT_ZONE_CREATED;
-         if(newState == ZONE_LIFECYCLE_RETESTED)  evtType = EVENT_MKT_ZONE_CREATED;
-         if(newState == ZONE_LIFECYCLE_CONSUMED)  evtType = EVENT_MKT_ZONE_INVALIDATED;
+         if(newState == ZONE_LIFECYCLE_RETESTED)  evtType = EVENT_MKT_ZONE_MITIGATED; // Defined as "touched or invalidated"
+         if(newState == ZONE_LIFECYCLE_CONSUMED)  evtType = EVENT_MKT_ZONE_MITIGATED;
 
          m_eventBusRef.Publish(CZoneEvents::CreateZoneEvent(evtType, zone));
       }

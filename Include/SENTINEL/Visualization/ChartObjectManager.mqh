@@ -46,6 +46,12 @@ public:
       ObjectSetInteger(chartId, obj.name, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(chartId, obj.name, OBJPROP_HIDDEN, false);
 
+      // Up arrows hang below their price, down arrows stand above it, so neither covers the candle
+      if(obj.objectType == OBJ_ARROW_UP)
+         ObjectSetInteger(chartId, obj.name, OBJPROP_ANCHOR, ANCHOR_TOP);
+      if(obj.objectType == OBJ_ARROW_DOWN)
+         ObjectSetInteger(chartId, obj.name, OBJPROP_ANCHOR, ANCHOR_BOTTOM);
+
       if(obj.text != "")
          ObjectSetString(chartId, obj.name, OBJPROP_TEXT, obj.text);
 

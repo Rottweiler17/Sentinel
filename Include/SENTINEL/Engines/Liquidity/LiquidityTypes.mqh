@@ -86,6 +86,33 @@ struct SLiquidityPool
    bool                     isConsumed;
    bool                     isSwept;
    datetime                 consumptionTime;
+
+   bool IsBuySide() const { return (type == LIQUIDITY_TYPE_EQUAL_HIGHS || type == LIQUIDITY_TYPE_BUYSIDE || type == LIQUIDITY_TYPE_SWING_HIGH); }
+
+   void Reset()
+   {
+      id = 0;
+      type = LIQUIDITY_TYPE_NONE;
+      strength = LIQUIDITY_STRENGTH_WEAK;
+      lifecycleState = LIQUIDITY_STATE_CREATED;
+      timeframe = PERIOD_CURRENT;
+      priceLevel = 0.0;
+      upperBound = 0.0;
+      lowerBound = 0.0;
+      touchCount = 0;
+      estimatedVolume = 0.0;
+      confidenceScore = 0.0;
+      sourceDescription = "";
+      nearestOrderBlockId = 0;
+      nearestFVGId = 0;
+      nearestSessionHigh = 0.0;
+      nearestSessionLow = 0.0;
+      creationTime = 0;
+      lastTouchTime = 0;
+      isConsumed = false;
+      isSwept = false;
+      consumptionTime = 0;
+   }
 };
 
 /// @struct SLiquiditySweep

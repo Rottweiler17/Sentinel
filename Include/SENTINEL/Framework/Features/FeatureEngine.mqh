@@ -16,7 +16,7 @@
 
 /// @class CFeatureEngine
 /// @brief Master Feature Engineering Engine. Transforms raw context data into normalized, standard format vectors.
-class CFeatureEngine : public CBaseEngine, public IFeatureEngine, public IEventListener
+class CFeatureEngine : public CBaseEngine
 {
 private:
    CFeatureConfiguration m_config;
@@ -53,7 +53,7 @@ public:
 
       if(m_eventBusRef != NULL)
       {
-         m_eventBusRef.Subscribe(EVENT_MKT_TICK, this);
+         m_eventBusRef.Subscribe(EVENT_MKT_TICK, (IEventListener*)GetPointer(this));
       }
 
       CLogger::Info(m_engineName, "FeatureEngine initialized successfully.");
@@ -67,7 +67,7 @@ public:
    }
 
    /// @brief Updates and normalizes features purely from the MarketContext state.
-   virtual void ProcessFeatures(const SMarketContext &context) override
+   virtual void ProcessFeatures(const SMarketContext &context)
    {
       if(!m_isEnabled || context.marketData.bid <= 0.0) return;
 
@@ -98,5 +98,6 @@ public:
       }
    }
 
-   virtual const SFeatureSnapshot* GetSnapshot() const override { return &m_currentSnapshot; }
+   bool GetSnapshot(SFeatureSnapshot &snapshot) const { snapshot = m_currentSnapshot; return true; }
+   SFeatureSnapshot GetSnapshot() const { return m_currentSnapshot; }
 };

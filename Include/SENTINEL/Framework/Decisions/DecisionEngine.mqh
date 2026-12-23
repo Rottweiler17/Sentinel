@@ -16,7 +16,7 @@
 
 /// @class CDecisionEngine
 /// @brief Master Decision Framework Engine. Combines standard feature vectors to produce objective confluence scores and ratings.
-class CDecisionEngine : public CBaseEngine, public IDecisionEngine, public IEventListener
+class CDecisionEngine : public CBaseEngine
 {
 private:
    CDecisionConfiguration m_config;
@@ -51,10 +51,12 @@ public:
       }
       m_config.SetConfluenceThreshold(confThresh);
       m_config.SetMinScoreThreshold(scoreThresh);
+      if(config != NULL)
+         m_config.SetUseLiquidity(config.GetBool("decisions.use_liquidity", false));
 
       if(m_eventBusRef != NULL)
       {
-         m_eventBusRef.Subscribe(EVENT_MKT_TICK, this);
+         m_eventBusRef.Subscribe(EVENT_MKT_TICK, (IEventListener*)GetPointer(this));
       }
 
       CLogger::Info(m_engineName, "DecisionEngine initialized successfully.");
@@ -68,7 +70,7 @@ public:
    }
 
    /// @brief Processes feature vectors to calculate evaluations.
-   virtual void ProcessDecision(const SFeatureSnapshot &features) override
+   virtual void ProcessDecision(const SFeatureSnapshot &features)
    {
       if(!m_isEnabled) return;
 
@@ -123,5 +125,6 @@ public:
       }
    }
 
-   virtual const SDecisionSnapshot* GetSnapshot() const override { return &m_currentSnapshot; }
+   bool GetSnapshot(SDecisionSnapshot &snapshot) const { snapshot = m_currentSnapshot; return true; }
+   SDecisionSnapshot GetSnapshot() const { return m_currentSnapshot; }
 };

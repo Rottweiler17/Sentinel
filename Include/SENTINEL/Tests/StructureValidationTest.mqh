@@ -306,13 +306,44 @@ private:
          Feed(running, bars, 0, 1500);
          Feed(reloaded, bars, 500, 1500);
          SStructureSnapshot a = running.GetSnapshot(), b = reloaded.GetSnapshot();
-         bool same = (a.externalTrend == b.externalTrend && a.latestBOS.time == b.latestBOS.time &&
+         bool same = (a.externalTrend == b.externalTrend && a.trendStrength == b.trendStrength && a.latestBOS.time == b.latestBOS.time &&
                       a.latestCHOCH.time == b.latestCHOCH.time && a.recentSwingsCount == b.recentSwingsCount);
          for(int i = 0; same && i < a.recentSwingsCount; i++)
             same = (a.recentSwings[i].time == b.recentSwings[i].time && a.recentSwings[i].isBroken == b.recentSwings[i].isBroken);
          if(!same) different++;
       }
       Check("16 Reload from 1000 bars matches a longer session (20 series)", IntegerToString(different), "0");
+   }
+
+   static void TestTrendStrength()
+   {
+      CExternalStructureAnalyzer a;
+      string steps = DoubleToString(a.TrendStrength(), 0);
+      a.OnBreak(BREAK_CHOCH_BULLISH);
+      a.OnBreak(BREAK_BOS_BULLISH);
+      a.OnBreak(BREAK_BOS_BULLISH);
+      steps += " " + DoubleToString(a.TrendStrength(), 0);
+      Check("17 Trend strength: none yet 0, three breaks 30 (not 100)", steps, "0 30");
+
+      // Oldest to newest: 3 up, 2 down, 5 up = 8 of 10 up. One more down pushes out an up: 3 of 10 down
+      a.OnBreak(BREAK_CHOCH_BEARISH);
+      a.OnBreak(BREAK_BOS_BEARISH);
+      for(int i = 0; i < 5; i++) a.OnBreak(BREAK_BOS_BULLISH);
+      steps = DoubleToString(a.TrendStrength(), 0);
+      a.OnBreak(BREAK_CHOCH_BEARISH);
+      steps += " " + DoubleToString(a.TrendStrength(), 0);
+      Check("18 8 of the last 10 gives 80, a reversal drops to 30", steps, "80 30");
+
+      for(int i = 0; i < 2; i++)
+      {
+         a.OnMajorSwing(SWING_TYPE_HIGH);
+         a.OnMajorSwing(SWING_TYPE_LOW);
+      }
+      steps = DoubleToString(a.TrendStrength(), 0);
+      a.Reset();
+      a.OnBreak(BREAK_BOS_BULLISH);
+      steps += " " + DoubleToString(a.TrendStrength(), 0);
+      Check("19 A range has strength 0, and Reset clears old breaks", steps, "0 10");
    }
 
 public:
@@ -329,6 +360,7 @@ public:
       TestDuplicateBarsAndReset();
       TestRandomInvariants();
       TestReloadConvergence();
+      TestTrendStrength();
       Line(StringFormat("=== %d passed, %d failed ===", s_passed, s_failed));
 
       int file = FileOpen("SentinelStructureTests.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);

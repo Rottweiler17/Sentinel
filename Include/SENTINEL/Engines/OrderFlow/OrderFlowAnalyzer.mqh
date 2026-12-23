@@ -29,7 +29,7 @@ public:
    {
       // 1. Calculate pressure values
       CPressureAnalyzer::AnalyzePressure(context, buyPress, sellPress);
-      bal = (sellPress > 0.0) ? buyPress / sellPress : buyPress;
+      bal = (buyPress + sellPress > 0.0) ? buyPress / (buyPress + sellPress) : 0.5;
 
       // 2. Evaluate participation levels
       partScore = CParticipationAnalyzer::EstimateParticipation(context);

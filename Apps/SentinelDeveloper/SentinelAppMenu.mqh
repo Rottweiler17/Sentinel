@@ -40,7 +40,7 @@ public:
       panel += "       SENTINEL FRAMEWORK DEVELOPER APPLICATION       \n";
       panel += " Version: 1.0.0-DEV | Build: 2026.08.07 | Sprint 1: Structure\n";
       panel += "======================================================\n";
-      panel += StringFormat(" Symbol:           %-10s | Timeframe: %d min\n", _Symbol, _Period);
+      panel += StringFormat(" Symbol:           %-10s | Timeframe: %s\n", _Symbol, StringSubstr(EnumToString((ENUM_TIMEFRAMES)_Period), 7));
       panel += StringFormat(" Tick Time:        %s\n", TimeToString(context.timestamp, TIME_DATE|TIME_SECONDS));
       panel += "------------------------------------------------------\n";
       panel += " DEVELOPER CONTROL PANEL (LAYER TOGGLES):\n";

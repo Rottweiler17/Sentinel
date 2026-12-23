@@ -15,9 +15,11 @@
 /// 1. Confluence: Measures overall agreement across trend, liquidity, zones, and volume.
 /// 2. Evaluation: Calculates multi-dimensional quality scores.
 /// 3. Recommendations: Derives generic Favorability ratings (Favorable, Neutral, Unfavorable).
-interface IDecisionEngine : public IEngine
+class IDecisionEngine
 {
 public:
-   virtual const SDecisionSnapshot* GetSnapshot() const = 0;
+   virtual ~IDecisionEngine() {}
+   virtual bool GetSnapshot(SDecisionSnapshot &snapshot) const = 0;
+   virtual SDecisionSnapshot GetSnapshot() const = 0;
    virtual void ProcessDecision(const SFeatureSnapshot &features) = 0;
 };

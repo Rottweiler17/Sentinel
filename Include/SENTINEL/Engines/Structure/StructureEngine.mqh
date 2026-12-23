@@ -229,6 +229,7 @@ public:
       m_currentSnapshot.sequenceNumber   = m_snapshotSequence;
       m_currentSnapshot.currentState     = m_stateMachine.CurrentState();
       m_currentSnapshot.externalTrend    = m_externalAnalyzer.ExternalTrend();
+      m_currentSnapshot.trendStrength    = m_externalAnalyzer.TrendStrength();
       m_currentSnapshot.internalTrend    = m_internalAnalyzer.InternalTrend();
       m_currentSnapshot.latestSwingHigh  = m_lastMajorHigh;
       m_currentSnapshot.latestSwingLow   = m_lastMajorLow;

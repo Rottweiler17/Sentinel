@@ -25,6 +25,9 @@ public:
       return m_bars.Push(bar);
    }
 
+   /// @brief Replaces the newest bar, used while that candle is still forming.
+   bool ReplaceCurrentBar(const SBarData &bar) { return m_bars.Set(0, bar); }
+
    bool GetBar(int index, SBarData &outBar) const
    {
       return m_bars.Get(index, outBar);

@@ -50,6 +50,10 @@ struct SMarketDataSnapshot
       snapshotId        = 0;
       parentId          = 0;
       sequenceNumber    = 0;
+      ZeroMemory(currentTick);
+      ZeroMemory(currentCandle);
+      ZeroMemory(previousCandle);
+      ZeroMemory(sessionInfo);
       bid               = 0.0;
       ask               = 0.0;
       spread            = 0;

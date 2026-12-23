@@ -29,14 +29,17 @@ public:
       }
 
       // Estimate pressure using spread ratio and current volume trend
-      double trendFactor = (context.structure.externalTrend == TREND_BULLISH) ? 1.2 : 
-                           (context.structure.externalTrend == TREND_BEARISH) ? 0.8 : 1.0;
+      // Estimate only: MT5 bar data does not separate buy volume from sell volume.
+      // Bearish mirrors bullish, so a volume spike strengthens the trend side and never flips it.
+      bool   isBearish = (context.structure.externalTrend == TREND_BEARISH);
+      bool   isTrend   = (isBearish || context.structure.externalTrend == TREND_BULLISH);
 
-      double rawBuy = 50.0 * trendFactor;
-      if(context.volume.volumeState == VOLUME_STATE_SPIKE)
-         rawBuy *= 1.3;
+      double dominant = isTrend ? 60.0 : 50.0;
+      if(isTrend && context.volume.volumeState == VOLUME_STATE_SPIKE)
+         dominant *= 1.3;
 
-      outBuyPress  = MathMin(MathMax(rawBuy, 10.0), 90.0);
+      dominant     = MathMin(dominant, 90.0);
+      outBuyPress  = isBearish ? 100.0 - dominant : dominant;
       outSellPress = 100.0 - outBuyPress;
    }
 };

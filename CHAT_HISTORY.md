@@ -220,9 +220,52 @@ This log persistently records all user questions, technical discussions, archite
   - Live feed with gaps, price spikes and repeated ticks gave the same result as a fresh load on a synthetic symbol.
   - Indicator loaded, drew 60 objects and removed them all when detached.
 - **Compilation**: App 0 errors, 1 warning (no indicator plot). Test script 0 errors, 0 warnings. No module that compiled before was broken.
-- **Not performed**: Real XAUUSD data, Strategy Tester, precision/recall.
+- **Real XAUUSD check** (offline MT5, prices from `D:\Trading\Straddle Bot\XAUUSD_M1_bars_3months.csv`, read only): Sentinel matched an independent Python version on every M5 and H1 candle. Details are in the audit document.
+- **Bugs found by that check, fixed and reinstalled**: Panel showed H1 as "16385 min". Unbroken level lines could run backwards when MT5's server time was older than the chart.
+- **Not performed**: Strategy Tester, live broker connection, precision/recall, a physical S key press (its handler was tested).
 - **Installed in MT5** (owner approved): terminal `056E42FA...`, app and test script both compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-22` (272 files, verified).
-- **Next recommended task**: Check Structure on XAUUSD M5/H1, then repair the seven non-compiling modules.
+- **Next recommended task**: Owner reviews the BOS/CHOCH rules on the charts, then repair the seven non-compiling modules.
+
+---
+
+### Seven Modules Repaired (Dec 23, 2026)
+- **Owner request**: "Repair the modules".
+- **Implemented**: Data, Context, Zone, Volume, OrderFlow, Feature and Decision compile. Faults that made them give empty or wrong results are fixed; the table is in the audit document.
+- **Files added**: `Include/SENTINEL/Tests/PipelineValidationTest.mqh`, `Apps/SentinelTests/SentinelPipelineTests.mq5`.
+- **Files modified**: 32 under `Data/`, `Engines/Volume/`, `Engines/OrderFlow/` and `Framework/`.
+- **Decisions**: Snapshots are returned as copies, as in the working engines. Volume and zones use closed candles only. Zones are 2 pips high instead of 1, the existing minimum.
+- **Tests performed** (isolated MT5, no account): 21 of 21 pass. Independent Python check of zones and volume had 0 differences on 16,287 real XAUUSD M5 candles.
+- **Compilation**: All 16 engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
+- **Not performed**: Connecting the modules to the app, installing them in MT5, Strategy Tester.
+- **Known problem**: Decision always says "unfavourable". Its scoring needs a design decision from the owner.
+- **Next recommended task**: Agree the Decision scoring and how trend strength is calculated.
+
+---
+
+### Decision Scoring Built (Dec 23, 2026)
+- **Owner request**: "Build the scoring".
+- **Implemented**: Trend strength from the last 10 breaks. Every Decision input is scored 0 to 100. Rules and results are in the audit document.
+- **Files modified**: `ExternalStructureAnalyzer.mqh`, `StructureEngine.mqh`, `FeatureExtractor.mqh`, `ScoringEngine.mqh`, `ConfluenceEngine.mqh`, `DecisionAnalyzer.mqh`, `DecisionConfiguration.mqh`, `DecisionEngine.mqh` (the last five in `Framework/Decisions`), and both test files.
+- **Bugs found**: The Liquidity engine records the same pool on every update. Not fixed, because the app uses that engine; its score is left out of the average instead.
+- **Decisions**: Session values come from measured activity. Up and down trends score the same. Thresholds were not tuned.
+- **Tests performed** (isolated MT5, no account): Structure 23 of 23, modules 25 of 25. Independent Python check had 0 differences on 16,287 real XAUUSD M5 candles.
+- **Compilation**: All 16 engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
+- **Not performed**: Connecting Decision to the app, installing in MT5, Strategy Tester.
+- **Known limit**: The labels indicate activity, not direction.
+- **Next recommended task**: Repair the Liquidity engine, then count its score.
+
+---
+
+### Liquidity Engine Repaired (Dec 23, 2026)
+- **Owner request**: "Repair Liquidity".
+- **Implemented**: One level per swing, one sweep per event, closed candles only, sweeps expire after 12 candles, arrow on the candle that made the sweep. Rules are in the audit document.
+- **Files modified**: 9 in `Engines/Liquidity`, `OverlayManager.mqh`, `ChartObjectManager.mqh`, `DecisionConfiguration.mqh` (comment only), `PipelineValidationTest.mqh`.
+- **Decision**: Liquidity stays out of the Decision score, because counting it made the score a weaker guide to activity on real data.
+- **Tests performed** (isolated MT5, no account): Structure 23 of 23, modules 32 of 32. Independent Python check had 0 differences on 16,287 real XAUUSD M5 candles. The app was run on the same prices and drew the up and down arrows on the right candles.
+- **Compilation**: All 16 engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
+- **Not performed**: Installing in the owner's MT5, Strategy Tester.
+- **Known limit**: After a reload only the last 20 swings are known, so the liquidity score can differ for a while.
+- **Next recommended task**: Order Blocks and FVG, which can never detect anything yet.
 
 ---
 

@@ -20,8 +20,10 @@ public:
       if(!CValidation::IsValidPrice(zone.upperPrice) || !CValidation::IsValidPrice(zone.lowerPrice)) return false;
       if(zone.upperPrice <= zone.lowerPrice) return false;
 
+      if(pointVal <= 0.0) return false;
+
       double heightPips = (zone.upperPrice - zone.lowerPrice) / (pointVal * 10.0);
-      if(heightPips < config.MinHeightPips() || heightPips > config.MaxHeightPips())
+      if(heightPips < config.MinHeightPips() - 0.000001 || heightPips > config.MaxHeightPips() + 0.000001)
          return false;
 
       return true;

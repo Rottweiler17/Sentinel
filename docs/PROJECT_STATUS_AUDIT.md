@@ -15,9 +15,85 @@ The findings below describe commit `ad43386`. These have since been fixed in the
 | Misleading quality percentage | Removed; the panel shows real totals |
 | Missing `previousCandle`, `point`, symbol, timeframe, tick volume | Filled in |
 
-**Still open:** the seven non-compiling modules, the 18 non-compiling test files, V2-V6, `trendStrength`, and everything in section 5. FVG detection now receives candles in the app, but its results are unvalidated and its drawing is still a placeholder.
+**Still open:** the 18 non-compiling test files, V2-V6, `trendStrength`, and everything in section 5. FVG detection now receives candles in the app, but its results are unvalidated and its drawing is still a placeholder.
 
-**Not yet done for Structure:** real XAUUSD data, Strategy Tester, and precision/recall against hand-labelled swings.
+**Checked on real XAUUSD prices** (81,434 M1 candles, 1 Oct to 21 Dec 2026, offline MT5):
+
+| Check | Result |
+|---|---|
+| Independent Python version of the rules, 16,287 M5 and 1,357 H1 candles | 0 differences in major swings, minor counts, breaks, break levels |
+| Candle-by-candle feed against a fresh load, last 4,000 minutes | 23 comparisons, 0 differences on M5 or H1 |
+| M5 breaks found | 383 BOS, 384 CHOCH |
+| H1 breaks found | 30 BOS, 29 CHOCH |
+
+This shows the code follows the rules below. It does not show that the rules match how a trader would mark the chart. BOS and CHOCH are about equal in number, so the direction flips on about half of all breaks.
+
+**Not yet done for Structure:** Strategy Tester, a live broker connection, and precision/recall against hand-labelled swings.
+
+### Seven modules repaired (2026-12-23)
+
+Data, Context, Zone, Volume, OrderFlow, Feature and Decision now compile with 0 errors. All 16 engines and modules compile. None of the seven is connected to the app yet.
+
+| Module | What was wrong besides the compile errors | Now |
+|---|---|---|
+| Data | Forming candle not refreshed; history cut to 10 candles on each new bar; bad ticks republished; snapshots not numbered | Fixed |
+| Zone | Could never create a zone (1 pip high, 2 required); touches and breaks were not saved | One zone per swing, 2 pips high; a candle close breaks it |
+| Volume | Read the last trade's volume, normally 0 on FX and gold | Uses each closed candle once, against the 20 before it |
+| OrderFlow | A volume spike in a downtrend reported buying pressure | Up and down mirror each other |
+| Context | New contexts could hold leftover memory values | Cleared first |
+| Decision | Shared a class name with the Confluence engine, so both could not be used together | Renamed to `CScoreAgreementCalculator` |
+
+Evidence: `SentinelPipelineTests.mq5`, 21 of 21 pass in MT5. An independent Python version matched zones and volume on all 16,287 real XAUUSD M5 candles.
+
+**Do not use the Decision or OrderFlow output for trading:**
+- Decision describes how active and one-sided the market is. It does not predict direction (see "Decision scoring").
+- OrderFlow is an estimate from trend and volume only. It does not measure buying and selling.
+- Several confidence values are fixed numbers in the code (for example 75, 85 and 100).
+
+### Decision scoring (2026-12-23)
+
+The overall score is the plain average of four scores from 0 to 100:
+
+| Score | How it is calculated |
+|---|---|
+| Trend | How many of the last 10 structure breaks went the current trend's way (8 of 10 = 80). 0 in a range |
+| Volume | Average volume = 50, twice the average or more = 100 |
+| Order flow | Gap between estimated buying and selling, so up and down score the same |
+| Session | Usual activity: London/New York overlap 100, New York 65, Asian 60, London 50, outside all sessions 35, Sydney 25 |
+
+- Session values were measured on XAUUSD, 1 Oct to 21 Dec 2026. New York was 80 in the first half and 59 in the second, so they are rough.
+- **Liquidity is not counted.** Its engine now works (see "Liquidity engine repaired"), but counting it lowered the rank correlation between the score and the next hour's price range from 0.308 to 0.251. `decisions.use_liquidity` switches it on.
+- Labels use the thresholds that already existed (50, 60). They were not tuned to the results.
+
+Result on 16,287 real XAUUSD M5 candles: unfavourable 7.3%, neutral 62.9%, favourable 22.3%, low agreement 1.1%, high agreement 6.4%. An independent Python version agreed on every candle.
+
+What the labels are worth on that data, over the next hour:
+- Average price range was $22.52 after "favourable" and $15.40 after "neutral". Part of this comes from the session, but it also held within each main session.
+- Price moved the trend's way 48.8% of the time after "favourable" and 52.1% after "high agreement". That is about a coin flip.
+
+Limits: order flow is built from trend and volume, so those two partly count twice. Confidence is still a fixed number.
+
+**Effect on the app:** `trendStrength` was always 0 before. Market State now reports "trending" when it is 60 or more (45.5% of these candles), which feeds the app's confluence score, and order blocks now carry a strength. This reaches MT5 only after a new install.
+
+### Liquidity engine repaired (2026-12-23)
+
+Rules now:
+1. Each major swing makes one level. A swing within 3 pips of the previous one on the same side strengthens that level instead of adding another.
+2. Only closed candles count, each once. Every standing level is checked, not just the newest.
+3. A wick through with a close back is a **sweep**. A close beyond **breaks** the level. Either way the level is finished.
+4. One candle through several levels on one side is one sweep event.
+5. A sweep influences the app's confluence score for 12 candles (`liquidity.sweep_memory_candles`), then stops. Before, it never stopped.
+6. The chart arrow sits on the candle that made the sweep. Before, it followed the current candle and was invisible, because no arrow shape was set.
+7. The score is how many of the last 10 finished levels were swept rather than broken.
+8. At start-up the engine replays candles from the oldest swing it is given, so finished levels do not come back.
+
+Also fixed: `liquidity.tolerance_pips` was read but never applied, and a finished level could stay listed as the nearest one.
+
+Evidence on 16,287 real XAUUSD M5 candles: 1,751 levels, 861 swept, 819 broken, 71 still standing. An independent Python version agreed on every candle.
+
+Known limits:
+- After a reload the engine only knows the last 20 swings. Over 21 simulated reloads, the recent sweep direction matched a continuous run on 98% of candles, but the score matched on only 78%.
+- Pool confidence (85/90) and volume (500/1000) are still fixed numbers. Partial and complete sweeps are not implemented.
 
 ### Structure rules now implemented
 1. Only closed candles are used. History and live candles go through the same code.

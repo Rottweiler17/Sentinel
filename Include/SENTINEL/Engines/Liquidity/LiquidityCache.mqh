@@ -24,6 +24,50 @@ public:
    {}
 
    bool AddActivePool(const SLiquidityPool &pool)     { return m_activePools.Push(pool); }
+   bool GetActivePool(int index, SLiquidityPool &outPool)       const { return m_activePools.Get(index, outPool); }
+   bool SetActivePool(int index, const SLiquidityPool &pool)          { return m_activePools.Set(index, pool); }
+
+   /// @brief Finds the active level made by the swing at the given time.
+   int FindActivePool(bool buySide, datetime swingTime) const
+   {
+      SLiquidityPool pool;
+      for(int i = 0; i < m_activePools.Size(); i++)
+         if(m_activePools.Get(i, pool) && pool.IsBuySide() == buySide && pool.lastTouchTime == swingTime)
+            return i;
+      return -1;
+   }
+
+   /// @brief Newest active level of one type.
+   bool GetLatestOfType(ENUM_LIQUIDITY_TYPE type, SLiquidityPool &outPool) const
+   {
+      SLiquidityPool pool;
+      for(int i = 0; i < m_activePools.Size(); i++)
+         if(m_activePools.Get(i, pool) && pool.type == type)
+         {
+            outPool = pool;
+            return true;
+         }
+      return false;
+   }
+
+   /// @brief Moves finished levels out of the active list.
+   void MoveConsumedPools()
+   {
+      SLiquidityPool live[];
+      int kept = 0;
+      ArrayResize(live, m_activePools.Size());
+      for(int i = m_activePools.Size() - 1; i >= 0; i--) // Oldest first keeps the order
+      {
+         SLiquidityPool pool;
+         if(!m_activePools.Get(i, pool)) continue;
+         if(pool.isConsumed) m_consumedPools.Push(pool);
+         else                live[kept++] = pool;
+      }
+      m_activePools.Clear();
+      for(int k = 0; k < kept; k++)
+         m_activePools.Push(live[k]);
+   }
+
    bool AddConsumedPool(const SLiquidityPool &pool)   { return m_consumedPools.Push(pool); }
    bool AddSweep(const SLiquiditySweep &sweep)         { return m_sweepHistory.Push(sweep); }
 

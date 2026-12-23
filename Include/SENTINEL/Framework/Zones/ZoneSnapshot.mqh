@@ -35,6 +35,8 @@ struct SZoneSnapshot
       snapshotId          = 0;
       parentId            = 0;
       sequenceNumber      = 0;
+      nearestSupport.Reset();
+      nearestResistance.Reset();
       activeZonesCount    = 0;
       retestedZonesCount  = 0;
       mergedZonesCount    = 0;
