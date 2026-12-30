@@ -96,7 +96,7 @@ void OnTimer()
    SSentinelAppPerformanceMetrics perf = g_appEngine.GetPerformanceMetrics();
    SVisualizationSnapshot visSnap = g_appEngine.GetVisualizationSnapshot();
 
-   string panelText = CSentinelAppMenu::FormatDeveloperPanel(context, perf, visSnap);
+   string panelText = CSentinelAppMenu::FormatDeveloperPanel(context, g_appEngine.GetActivity(), perf, visSnap);
    Comment(panelText);
 }
 //+------------------------------------------------------------------+

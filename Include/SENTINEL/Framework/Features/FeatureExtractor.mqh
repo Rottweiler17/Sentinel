@@ -21,13 +21,13 @@ public:
       switch(session)
       {
          case SESSION_MKT_OVERLAP_LDN_NY:   return 100.0;
-         case SESSION_MKT_NEWYORK:          return 65.0;
-         case SESSION_MKT_ASIAN:            return 60.0;
-         case SESSION_MKT_OVERLAP_ASIA_LDN: return 60.0;
+         case SESSION_MKT_NEWYORK:          return 55.0;
+         case SESSION_MKT_ASIAN:            return 40.0;
+         case SESSION_MKT_OVERLAP_ASIA_LDN: return 45.0; // Not measured: never occurs with the default hours
          case SESSION_MKT_LONDON:           return 50.0;
-         case SESSION_MKT_SYDNEY:           return 25.0;
+         case SESSION_MKT_SYDNEY:           return 30.0;
       }
-      return 35.0; // Outside every session: 23:00 to 00:00 server time with the default hours
+      return 25.0; // Outside every session: 23:00 to 00:00 server time with the default hours
    }
 
    static void Extract(const SMarketContext &context, SFeatureSnapshot &outFeatures, const CFeatureConfiguration &config)

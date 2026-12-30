@@ -4,6 +4,7 @@
 //+------------------------------------------------------------------+
 #property strict
 
+#include "../../Include/SENTINEL/Framework/Decisions/ActivityGuide.mqh"
 #include "../../Include/SENTINEL/Visualization/VisualizationEngine.mqh"
 #include "SentinelAppPerformanceTracker.mqh"
 
@@ -28,6 +29,7 @@ public:
 
    /// @brief Formats Developer Panel content string detailing state, metrics, and telemetry.
    static string FormatDeveloperPanel(const SMarketContext &context,
+                                      const SActivityReading &activity,
                                       const SSentinelAppPerformanceMetrics &perf,
                                       const SVisualizationSnapshot &visSnap)
    {
@@ -50,6 +52,19 @@ public:
       panel += StringFormat(" %s OrderBlocks ('O')  %s FVG ('F')\n",
                             (visSnap.layerActive[LAYER_ORDER_BLOCKS] ? "[X]" : "[ ]"),
                             (visSnap.layerActive[LAYER_FVG] ? "[X]" : "[ ]"));
+      panel += "------------------------------------------------------\n";
+      panel += " MARKET ACTIVITY GUIDE (last closed candle):\n";
+      panel += StringFormat(" Activity:         %s", CActivityGuide::LevelName(activity.level));
+      if(activity.level != ACTIVITY_UNKNOWN)
+      {
+         panel += StringFormat(" (score %.0f of 100)\n", activity.score);
+         panel += StringFormat(" Trend %.0f | Volume %.0f | Order flow %.0f | Session %.0f", activity.trendScore, activity.volumeScore, activity.orderFlowScore, activity.sessionScore);
+      }
+      panel += "\n Shows how much price may move, NOT which way.\n";
+      if(StringFind(_Symbol, "XAU") < 0)
+         panel += " Only measured on gold, not on this symbol.\n";
+      else if(_Period != PERIOD_M5 && _Period != PERIOD_M15)
+         panel += " Most reliable on M5 and M15.\n";
       panel += "------------------------------------------------------\n";
       panel += " STRUCTURE ENGINE ANALYTICS (SPRINT 1):\n";
       panel += StringFormat(" Structure Trend:  %-10s | Closed bars analysed: %d\n", trendStr, context.structure.barsProcessed);

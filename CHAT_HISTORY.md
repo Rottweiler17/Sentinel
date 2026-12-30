@@ -285,6 +285,33 @@ This log persistently records all user questions, technical discussions, archite
 
 ---
 
+### Direction Test (Dec 30, 2026)
+- **Owner request**: "Run the test" (does anything in Sentinel predict direction?).
+- **Method**: 12 setups on M5, M15 and H1, written down before any result. XAUUSD M1, July 2021 to December 2024, $0.30 cost, compared with matched random entries. Plan and full table in `docs/DIRECTION_TEST.md`.
+- **Result**: 0 of 36 passed. The 2025 to 2026 confirmation data was not used.
+- **Decision**: No buy or sell signals, because the agreed pass rule was not met.
+- **Holds up**: The Decision label points to larger moves, about 1.1 times as large as in other candles of the same hour (first reported as 1.2, corrected).
+- **Bug found**: The three-month price file changes clock by two hours, so the New York and Asian session scores are too high. Not changed yet.
+- **Files added**: `docs/DIRECTION_TEST.md`, `Research/DirectionTest` (5 scripts). No Sentinel source code changed.
+- **Next recommended task**: Correct the session scores, then show the Decision label in the app as an activity guide.
+
+---
+
+### Session Scores Corrected, Activity Guide Added (Dec 30, 2026)
+- **Owner request**: "Do both" (correct the session scores, add the activity guide to the app).
+- **Implemented**: New session scores from 2021 to 2024 data. The panel shows QUIET, NORMAL or ACTIVE with its four scores. Rules and results are in the audit document.
+- **Files added**: `Framework/Decisions/ActivityGuide.mqh`, two scripts in `Research/DirectionTest`.
+- **Files modified**: `FeatureExtractor.mqh`, `SentinelAppEngine.mqh`, `SentinelAppMenu.mqh`, `SentinelDeveloper.mq5`, `PipelineValidationTest.mqh`.
+- **Decision**: The guide works on its own copy of the data, so the app's confluence score is unchanged.
+- **Tests performed** (isolated MT5, no account): Structure 23 of 23, modules 51 of 51. Independent Python check had 0 differences on 546,635 candles. The app showed the right level in three cases.
+- **Compilation**: All 16 engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
+- **Known limit**: Most of the guide's value is the time of day. It is weaker on H1.
+- **Installed in MT5** (owner approved, Dec 30): terminal `056E42FA...`, app and both test scripts compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-30` (verified).
+- **Not performed**: Strategy Tester.
+- **Next recommended task**: Watch the guide on live charts.
+
+---
+
 ## Future Action Items & Developer Testing Protocol
 - **Official Developer Environment Established**: All future framework testing, snapshot validation, and empirical analysis on XAUUSD historical data will be performed through `Apps/SentinelDeveloper/SentinelDeveloper.mq5`.
 - Continue logging all user questions and feature requests in this file.

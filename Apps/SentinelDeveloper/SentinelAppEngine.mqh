@@ -12,6 +12,7 @@
 #include "../../Include/SENTINEL/Engines/OrderBlock/OrderBlockEngine.mqh"
 #include "../../Include/SENTINEL/Engines/FVG/FVGEngine.mqh"
 #include "../../Include/SENTINEL/Engines/Confluence/ConfluenceEngine.mqh"
+#include "../../Include/SENTINEL/Framework/Decisions/ActivityGuide.mqh"
 #include "../../Include/SENTINEL/Visualization/VisualizationEngine.mqh"
 #include "../../Include/SENTINEL/Strategies/ICT/ICTValidationModule.mqh"
 
@@ -33,6 +34,7 @@ private:
    COrderBlockEngine              m_orderBlockEngine;
    CFVGEngine                     m_fvgEngine;
    CConfluenceEngine              m_confluenceEngine;
+   CActivityGuide                 m_activityGuide;
    CVisualizationEngine           m_visualizationEngine;
    CICTValidationModule           m_ictValidationModule;
 
@@ -85,6 +87,8 @@ public:
 
       m_confluenceEngine.Reset();
       CSentinelAppLogger::LogInitSubsystem("9. Confluence Engine", true, 0.20);
+
+      m_activityGuide.Initialize();
 
       // 3. Developer Visualization Toolkit
       m_visualizationEngine.Initialize(chartId);
@@ -170,6 +174,9 @@ public:
       m_context.decisions.overallScore = confluenceSnap.overallConfluenceScore;
       m_context.decisions.confidence   = confluenceSnap.confidence;
 
+      // Activity guide: separate from the confluence and decision fields above
+      m_activityGuide.Update(m_context);
+
       // 10. Update Developer Visualization with REAL populated context!
       m_visualizationEngine.Render(m_context);
 
@@ -254,6 +261,7 @@ public:
          m_orderBlockEngine.Shutdown();
          m_fvgEngine.Shutdown();
          m_confluenceEngine.Reset();
+         m_activityGuide.Shutdown();
          m_context.Reset();
          m_initialized = false;
          CSentinelAppLogger::Log(LOG_CAT_RUNTIME, "Shutdown Complete.");
@@ -262,6 +270,9 @@ public:
 
    /// @brief Gets MarketContext reference.
    SMarketContext GetContext() const { return m_context; }
+
+   /// @brief Gets the activity level of the last closed candle.
+   SActivityReading GetActivity() const { return m_activityGuide.GetReading(); }
 
    /// @brief Gets Performance Tracker metrics.
    SSentinelAppPerformanceMetrics GetPerformanceMetrics() const { return m_perfTracker.GetMetrics(); }

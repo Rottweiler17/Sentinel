@@ -15,6 +15,7 @@
 #include "../Framework/Zones/ZoneEngine.mqh"
 #include "../Framework/Features/FeatureEngine.mqh"
 #include "../Framework/Decisions/DecisionEngine.mqh"
+#include "../Framework/Decisions/ActivityGuide.mqh"
 #include "../Framework/Context/ContextEngine.mqh"
 
 /// @class CEventCounter
@@ -233,13 +234,13 @@ private:
       Check("14c Scores that agree give high confluence", Decide(100.0, 1.6, 78.0, 22.0, SESSION_MKT_OVERLAP_LDN_NY),
             StringFormat("100/80/56/100 overall 84.0, agreement 63.8, result %d", (int)RECOMMEND_HIGH_CONFLUENCE));
       Check("14d Quiet range in the quietest session", Decide(0.0, 0.5, 50.0, 50.0, SESSION_MKT_SYDNEY),
-            StringFormat("0/25/0/25 overall 12.5, agreement 75.0, result %d", (int)RECOMMEND_UNFAVORABLE));
+            StringFormat("0/25/0/30 overall 13.8, agreement 72.3, result %d", (int)RECOMMEND_UNFAVORABLE));
 
       string sessions = "";
-      ENUM_MARKET_SESSION order[6] = {SESSION_MKT_SYDNEY, SESSION_MKT_UNKNOWN, SESSION_MKT_LONDON, SESSION_MKT_ASIAN, SESSION_MKT_NEWYORK, SESSION_MKT_OVERLAP_LDN_NY};
+      ENUM_MARKET_SESSION order[6] = {SESSION_MKT_UNKNOWN, SESSION_MKT_SYDNEY, SESSION_MKT_ASIAN, SESSION_MKT_LONDON, SESSION_MKT_NEWYORK, SESSION_MKT_OVERLAP_LDN_NY};
       for(int i = 0; i < 6; i++)
          sessions += DoubleToString(CFeatureExtractor::SessionActivity(order[i]), 0) + " ";
-      Check("14e Sessions rank by activity, not by list position", sessions, "25 35 50 60 65 100 ");
+      Check("14e Sessions rank by activity, not by list position", sessions, "25 30 40 50 55 100 ");
    }
 
    /// @brief Runs one market through Feature and Decision. Liquidity is 90 to show that it is not counted.
@@ -555,6 +556,47 @@ private:
       delete engine;
    }
 
+   static string ActivityText(CActivityGuide &guide)
+   {
+      SActivityReading r = guide.GetReading();
+      return StringFormat("%s %.1f = %.0f/%.0f/%.0f/%.0f", CActivityGuide::LevelName(r.level), r.score, r.trendScore, r.volumeScore, r.orderFlowScore, r.sessionScore);
+   }
+
+   static void TestActivityGuide()
+   {
+      static SMarketContext c;
+      c.Reset();
+      CActivityGuide *guide = new CActivityGuide();
+      guide.Initialize();
+      MakeMarket(c.marketData, 0, 101.0, 99.0, 100.0, 100);
+      guide.Update(c);
+      Check("41 No reading before structure is ready", CActivityGuide::LevelName(guide.GetReading().level), "WAITING FOR DATA");
+
+      c.structure.barsProcessed = 1000;
+      c.structure.externalTrend = TREND_BEARISH;
+      c.structure.trendStrength = 100.0;
+      c.session.currentSession  = SESSION_MKT_OVERLAP_LDN_NY;
+      for(int i = 1; i <= 20; i++)
+      {
+         MakeMarket(c.marketData, i, 101.0, 99.0, 100.0, 100);
+         guide.Update(c);
+      }
+      // Order flow is 40 against 60 in a downtrend, so 20
+      Check("42 Strong trend in the busiest session is active", ActivityText(guide), "ACTIVE 67.5 = 100/50/20/100");
+
+      c.session.currentSession = SESSION_MKT_UNKNOWN;
+      for(int tick = 0; tick < 5; tick++) guide.Update(c);
+      Check("43 The reading changes only when a candle closes", ActivityText(guide), "ACTIVE 67.5 = 100/50/20/100");
+
+      c.structure.externalTrend = TREND_NEUTRAL;
+      c.structure.trendStrength = 0.0;
+      MakeMarket(c.marketData, 21, 101.0, 99.0, 100.0, 30);
+      guide.Update(c);
+      Check("44 A range on low volume outside all sessions is quiet", ActivityText(guide), "QUIET 10.0 = 0/15/0/25");
+      Check("45 The guide leaves the shared context alone", StringFormat("%.1f %.1f %.1f", c.volume.relativeVolume, c.orderFlow.buyingPressure, c.decisions.overallScore), "1.0 0.0 0.0");
+      delete guide;
+   }
+
    /// @brief Uses the current chart. Skipped, not passed, when it has no history or price.
    static void TestDataOnChart()
    {
@@ -618,6 +660,7 @@ public:
       TestLiquidity();
       TestFVG();
       TestOrderBlocks();
+      TestActivityGuide();
       TestDataOnChart();
       Line(StringFormat("=== %d passed, %d failed ===", s_passed, s_failed));
 

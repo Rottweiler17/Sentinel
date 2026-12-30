@@ -59,9 +59,10 @@ The overall score is the plain average of four scores from 0 to 100:
 | Trend | How many of the last 10 structure breaks went the current trend's way (8 of 10 = 80). 0 in a range |
 | Volume | Average volume = 50, twice the average or more = 100 |
 | Order flow | Gap between estimated buying and selling, so up and down score the same |
-| Session | Usual activity: London/New York overlap 100, New York 65, Asian 60, London 50, outside all sessions 35, Sydney 25 |
+| Session | Usual activity: London/New York overlap 100, New York 55, London 50, Asian 40, Sydney 30, outside all sessions 25 (corrected 2026-12-30) |
 
-- Session values were measured on XAUUSD, 1 Oct to 21 Dec 2026. New York was 80 in the first half and 59 in the second, so they are rough.
+- Session values now come from XAUUSD, July 2021 to December 2024. The first values came from a file whose clock shifts by two hours, so New York and Asian were too high.
+- The results below were measured with the old values. For current results see "Activity guide".
 - **Liquidity is not counted.** Its engine now works (see "Liquidity engine repaired"), but counting it lowered the rank correlation between the score and the next hour's price range from 0.308 to 0.251. `decisions.use_liquidity` switches it on.
 - Labels use the thresholds that already existed (50, 60). They were not tuned to the results.
 
@@ -131,6 +132,35 @@ Known limits:
 - Both engines read candle history from MT5 to catch up, as Structure and Liquidity do. The Phase 14 document says FVG never does this.
 - Zone confidence is now 0, meaning not measured. The confluence weights and confidence (0.82, 0.78) are still fixed numbers.
 - The rules are common definitions chosen for this project, not market facts.
+
+### Activity guide (2026-12-30)
+
+The developer panel now shows **QUIET**, **NORMAL** or **ACTIVE** for the last closed candle, with the four scores behind it. It says how much price may move, not which way. Code: `Framework/Decisions/ActivityGuide.mqh`.
+
+| Level | Rule |
+|---|---|
+| ACTIVE | Overall Decision score of 50 or more |
+| QUIET | Below 30 |
+| NORMAL | Everything between |
+
+- The thresholds already existed and were not tuned.
+- The guide uses its own copy of the data. Writing volume and order flow into the shared context would have changed the app's confluence score.
+- `context.decisions` still holds the confluence result, as before.
+
+Next hour's range on XAUUSD, where 1.00 is the average (H1: next four hours):
+
+| | QUIET | NORMAL | ACTIVE | ACTIVE against other candles in the same hour of day |
+|---|---|---|---|---|
+| M5, all years | 0.78 | 0.88 | 1.52 | 1.12 times to 2024, 1.16 after |
+| M15, all years | 0.72 | 0.87 | 1.54 | 1.21 times to 2024, 1.28 after |
+| H1, all years | 0.87 | 0.93 | 1.28 | 1.13 times to 2024, 1.09 after |
+
+- The order quiet, normal, active held in every year from 2021 to 2026 on M5 and M15. On H1 it failed in 2025, so the panel calls the guide most reliable on M5 and M15.
+- **Most of the effect is the time of day.** Beyond that, ACTIVE adds roughly 10 to 30% on M5 and M15.
+- The corrected session scores raised the rank correlation with the next hour's range on M5 from 0.354 to 0.404 in 2021 to 2024, the years they were measured on. In 2025 and 2026 there was no gain (0.302 and 0.300).
+- 2025 and 2026 were used here for price range only. No direction result was calculated on them.
+
+Evidence: an independent Python version agreed on every candle (385,717 M5, 128,689 M15, 32,229 H1). The app on a gold chart showed the right level and scores in all three cases tried, one per level. On a symbol other than gold the panel says the guide was not measured there.
 
 ### Structure rules now implemented
 1. Only closed candles are used. History and live candles go through the same code.
