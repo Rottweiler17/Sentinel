@@ -307,8 +307,19 @@ This log persistently records all user questions, technical discussions, archite
 - **Compilation**: All 16 engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
 - **Known limit**: Most of the guide's value is the time of day. It is weaker on H1.
 - **Installed in MT5** (owner approved, Dec 30): terminal `056E42FA...`, app and both test scripts compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-30` (verified).
+- **Checked on a live chart** (Dec 30, XAUUSD.pc M5, candle 11:25 broker time): panel showed NORMAL, score 41, volume 45, session 50. Volume (44.7) and the total (41.2) were recalculated from the broker's M1 price file and matched. Trend (50) and order flow (20) were taken from the panel. One candle only.
 - **Not performed**: Strategy Tester.
-- **Next recommended task**: Watch the guide on live charts.
+- **Next recommended task**: Watch the guide over several sessions. (The work itself was committed by the owner as `bbdfcfc`.)
+
+---
+
+### Activity Guide Tested on New Prices (Dec 30, 2026)
+- **Owner request**: Check that everything done so far is fine, then continue.
+- **Checked**: Commit `bbdfcfc` is pushed and matches the code in MT5. The owner removed the EA from the live chart at 15:07.
+- **Test**: Gold prices from 14 to 30 December, read from the owner's MT5 history (read only). Rules were set before looking.
+- **Result**: Passed on M5 and M15, failed on H1. QUIET could not be told apart from NORMAL. Details are in the audit document.
+- **Files added**: `8_read_mt5_history.py` and `9_check_new_prices.py` in `Research/DirectionTest`. No app code changed.
+- **Next recommended task**: Show "do not use" on H1 and other untested timeframes in the panel.
 
 ---
 

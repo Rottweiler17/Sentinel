@@ -162,6 +162,21 @@ Next hour's range on XAUUSD, where 1.00 is the average (H1: next four hours):
 
 Evidence: an independent Python version agreed on every candle (385,717 M5, 128,689 M15, 32,229 H1). The app on a gold chart showed the right level and scores in all three cases tried, one per level. On a symbol other than gold the panel says the guide was not measured there.
 
+#### New prices, 14 to 30 December 2026
+
+These 12 trading days came after all earlier measurements. The rule was set before looking: pass only if QUIET < NORMAL < ACTIVE.
+
+| | QUIET | NORMAL | ACTIVE | Result | ACTIVE against the same hour of day |
+|---|---|---|---|---|---|
+| M5 | 0.91 | 0.94 | 1.33 | Pass | 1.08 times |
+| M15 | 0.84 | 0.94 | 1.37 | Pass | 0.98 times |
+| H1 | 1.02 | 0.98 | 1.04 | **Fail** | 0.77 times |
+
+- ACTIVE moved more than the other candles on 12 of 12 days, on both M5 and M15. On H1 it did so on 6 of 12.
+- QUIET was too close to NORMAL to tell apart (95% range of the ratio: 0.82 to 1.14 on M5).
+- On M15 and H1, ACTIVE added nothing beyond the hour of day. Twelve days are too few to settle that.
+- Do not use the guide on H1.
+
 ### Structure rules now implemented
 1. Only closed candles are used. History and live candles go through the same code.
 2. A swing needs `swing_length` closed candles on each side. Of equal highs or lows, the newest counts.
