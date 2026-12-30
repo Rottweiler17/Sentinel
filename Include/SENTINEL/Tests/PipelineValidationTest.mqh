@@ -22,6 +22,7 @@
 #include "../Framework/Decisions/ActivityGuide.mqh"
 #include "../Framework/Decisions/ActivityAlert.mqh"
 #include "../Framework/Context/ContextEngine.mqh"
+#include "../Engines/ICTModels/ICTModelEngine.mqh"
 #include "../Framework/Context/HistoryReplay.mqh"
 
 /// @class CEventCounter
@@ -943,7 +944,9 @@ private:
       CStructureEngine  *structure   = new CStructureEngine();
       CLiquidityEngine  *liquidity   = new CLiquidityEngine();
       COrderBlockEngine *orderBlocks = new COrderBlockEngine();
-      bool isReady = CHistoryReplay::Run(c, count, structure, liquidity, orderBlocks);
+      CFVGEngine        *gaps        = new CFVGEngine();
+      CICTModelEngine   *models      = new CICTModelEngine();
+      bool isReady = CHistoryReplay::Run(c, count, structure, liquidity, orderBlocks, gaps, models);
       for(int i = shift - 1; isReady && i >= 1; i--)
       {
          SBarData candle;
@@ -960,6 +963,10 @@ private:
          c.structure = structure.GetSnapshot();
          liquidity.ProcessLiquidity(c.marketData, c.structure);
          orderBlocks.ProcessOrderBlocks(c);
+         gaps.ProcessFVGs(c);
+         c.orderBlocks   = orderBlocks.GetSnapshot();
+         c.fairValueGaps = gaps.GetSnapshot();
+         models.ProcessModels(c, true);
       }
 
       SStructureSnapshot  s = structure.GetSnapshot();
@@ -969,9 +976,15 @@ private:
                                  l.activePoolsCount, l.liquidityQualityScore, (int)l.latestSweep.sweepTime, o.activeBlocksCount);
       for(int i = 0; i < o.activeBlocksCount; i++)
          text += " " + IntegerToString((long)o.activeBlocks[i].creationTime);
+      SICTModelSnapshot m = models.GetSnapshot();
+      text += StringFormat("; breakers %d, inverse %d, phase %d, soup %d, flips", m.breakerCount, m.inverseGapCount, (int)m.day.phase, (int)m.turtleSoup.time);
+      for(int i = 0; i < m.flippedCount; i++)
+         text += " " + IntegerToString((long)m.flipped[i].flipTime);
       delete structure;
       delete liquidity;
       delete orderBlocks;
+      delete gaps;
+      delete models;
       return text;
    }
 
@@ -983,7 +996,214 @@ private:
          return;
       }
       Check("71 Replayed candles give the same result as candles that arrive one at a time", ReplayText(_Symbol, 1, 600), ReplayText(_Symbol, 201, 400));
-      Check("72 Without history the replay asks to be tried again", ReplayText("NO_SUCH_SYMBOL", 1, 600), "ready 0, candles 0, breaks 0, levels 0, finished score 0, sweep 0, blocks 0:");
+      Check("72 Without history the replay asks to be tried again", ReplayText("NO_SUCH_SYMBOL", 1, 600), "ready 0, candles 0, breaks 0, levels 0, finished score 0, sweep 0, blocks 0:; breakers 0, inverse 0, phase 0, soup 0, flips");
+   }
+
+   static void SetBar(SBarData &candle, datetime time, double high, double low, double close, long volume = 100)
+   {
+      ZeroMemory(candle);
+      candle.time        = time;
+      candle.open        = close;
+      candle.high        = high;
+      candle.low         = low;
+      candle.close       = close;
+      candle.tick_volume = volume;
+   }
+
+   static void TestVolumeProfile()
+   {
+      SBarData candles[];
+      ArrayResize(candles, 3);
+      SetBar(candles[0], 0, 200.0, 100.0, 150.0, 100);   // 1 per step
+      SetBar(candles[1], 300, 160.0, 150.0, 155.0, 900); // 90 per step, steps 50 to 59
+      SetBar(candles[2], 600, 155.0, 154.0, 154.5, 100); // Step 54 is the busiest
+      SVolumeProfile p;
+      CVolumeProfileCalculator::Calculate(candles, 0, 3, p);
+      Check("73 Point of control and value area", StringFormat("%d, %.1f, %.1f to %.1f", (int)p.isReady, p.pointOfControl, p.valueLow, p.valueHigh), "1, 154.5, 152.0 to 160.0");
+      ArrayResize(candles, 1);
+      SetBar(candles[0], 0, 100.0, 100.0, 100.0);
+      Check("74 A day without movement has no profile", StringFormat("%d", (int)CVolumeProfileCalculator::Calculate(candles, 0, 1, p)), "0");
+   }
+
+   static string FlippedText(const CFlippedZoneTracker &tracker)
+   {
+      SICTModelSnapshot s;
+      s.Reset();
+      tracker.Fill(s);
+      string text = StringFormat("breakers %d, inverse %d", s.breakerCount, s.inverseGapCount);
+      for(int i = 0; i < s.flippedCount; i++)
+         text += StringFormat(", %s %.0f to %.0f touched %d", (s.flipped[i].isUp ? "up" : "down"), s.flipped[i].lowerPrice, s.flipped[i].upperPrice, s.flipped[i].touchCount);
+      return text;
+   }
+
+   static void TestFlippedZones()
+   {
+      SOrderBlockSnapshot blocks;
+      SFVGSnapshot gaps;
+      blocks.Reset();
+      gaps.Reset();
+      blocks.activeBlocksCount = 1;
+      blocks.activeBlocks[0].direction  = ORDERBLOCK_BULLISH;
+      blocks.activeBlocks[0].upperPrice = 100.0;
+      blocks.activeBlocks[0].lowerPrice = 98.0;
+      gaps.activeGapsCount = 1;
+      gaps.activeGaps[0].direction  = FVG_BEARISH;
+      gaps.activeGaps[0].upperPrice = 112.0;
+      gaps.activeGaps[0].lowerPrice = 110.0;
+
+      CFlippedZoneTracker tracker;
+      SBarData candle;
+      tracker.AddNew(blocks, gaps, 0);
+      SetBar(candle, 300, 104.0, 98.5, 99.0);
+      tracker.ApplyCandle(candle);
+      tracker.AddNew(blocks, gaps, 1); // Not their age: must not be added twice
+      Check("75 A used block is still followed, and is no breaker yet", StringFormat("%s, followed %d", FlippedText(tracker), tracker.Count()), "breakers 0, inverse 0, followed 2");
+      SetBar(candle, 600, 100.0, 96.0, 97.0);
+      tracker.ApplyCandle(candle);
+      Check("76 A close through turns the block around", FlippedText(tracker), "breakers 1, inverse 0, down 98 to 100 touched 0");
+      SetBar(candle, 900, 98.5, 95.0, 96.0);
+      tracker.ApplyCandle(candle);
+      tracker.ApplyCandle(candle);
+      Check("77 Staying inside is one visit", FlippedText(tracker), "breakers 1, inverse 0, down 98 to 100 touched 1");
+      SetBar(candle, 1500, 114.0, 97.0, 113.0);
+      tracker.ApplyCandle(candle);
+      Check("78 A close back ends the breaker, and turns the gap around", FlippedText(tracker), "breakers 0, inverse 1, up 110 to 112 touched 0");
+      SetBar(candle, 1800, 121.0, 119.0, 120.0);
+      for(int i = 0; i < FLIPPED_MAX_CANDLES; i++)
+         tracker.ApplyCandle(candle);
+      Check("79 It is dropped after 500 candles", StringFormat("%s, followed %d", FlippedText(tracker), tracker.Count()), "breakers 0, inverse 0, followed 0");
+   }
+
+   /// @brief One H1 candle per hour of one day. `mirror` turns prices upside down around 100.
+   static string DayText(const double &highs[], const double &lows[], const double &closes[], bool mirror)
+   {
+      CDayModelTracker tracker;
+      SBarData candle;
+      datetime day = 1699920000; // Tuesday, 14 November 2023
+      SetBar(candle, day - 1800, 100.5, 99.5, 100.0);
+      tracker.ApplyCandle(candle, 3600, 0.01);
+      for(int hour = 0; hour < ArraySize(highs); hour++)
+      {
+         if(mirror) SetBar(candle, day + hour * 3600, 200.0 - lows[hour], 200.0 - highs[hour], 200.0 - closes[hour]);
+         else       SetBar(candle, day + hour * 3600, highs[hour], lows[hour], closes[hour]);
+         tracker.ApplyCandle(candle, 3600, 0.01);
+      }
+      SICTModelSnapshot s;
+      s.Reset();
+      tracker.Fill(s);
+      return StringFormat("phase %d, Asia %.0f to %.0f, Judas %d at %d, expansion at %d", (int)s.day.phase, s.day.asianLow, s.day.asianHigh, s.day.judasDirection,
+                          CDayModelTracker::HourOf(s.day.judasTime), CDayModelTracker::HourOf(s.day.expansionTime));
+   }
+
+   static void TestDayModel()
+   {
+      double h[], l[], c[];
+      ArrayResize(h, 17); ArrayResize(l, 17); ArrayResize(c, 17);
+      ArrayInitialize(h, 102.0); ArrayInitialize(l, 98.0); ArrayInitialize(c, 100.0);
+      h[1] = 109.0;  // Before 02:00 it does not count
+      Check("80 No side passed by 15:00: no pattern", DayText(h, l, c, false), "phase 7, Asia 98 to 102, Judas 0 at 0, expansion at 0");
+      h[11] = 104.0; c[11] = 103.0; // Passes the high and stays out
+      h[12] = 103.5; c[12] = 101.0; // Closes back inside
+      Check("81 Judas swing down", DayText(h, l, c, false), "phase 5, Asia 98 to 102, Judas -1 at 12, expansion at 0");
+      l[14] = 96.0;  c[14] = 97.0;
+      Check("82 Power of 3 down", DayText(h, l, c, false), "phase 6, Asia 98 to 102, Judas -1 at 12, expansion at 14");
+      Check("83 The same upside down", DayText(h, l, c, true), "phase 6, Asia 98 to 102, Judas 1 at 12, expansion at 14");
+      l[11] = 97.0;
+      Check("84 Both sides passed: no pattern", DayText(h, l, c, false), "phase 7, Asia 98 to 102, Judas 0 at 0, expansion at 0");
+
+      CDayModelTracker tracker;
+      SBarData candle;
+      SICTModelSnapshot s;
+      s.Reset();
+      datetime monday = 1699833600; // 13 November 2023
+      SetBar(candle, monday - 3 * 86400 + 82800, 101.0, 99.0, 100.0); // Friday 23:00
+      tracker.ApplyCandle(candle, 3600, 0.01);
+      SetBar(candle, monday, 106.0, 104.0, 105.0);
+      tracker.ApplyCandle(candle, 3600, 0.01);
+      SetBar(candle, monday + 86400, 104.0, 102.0, 103.0);
+      tracker.ApplyCandle(candle, 3600, 0.01);
+      tracker.Fill(s);
+      string text = StringFormat("week %.0f to %.0f filled %d, day %.0f to %.0f filled %d", s.day.weekGap.previousClose, s.day.weekGap.open, (int)s.day.weekGap.isFilled,
+                                 s.day.dayGap.previousClose, s.day.dayGap.open, (int)s.day.dayGap.isFilled);
+      SetBar(candle, monday + 90000, 105.0, 99.5, 104.0);
+      tracker.ApplyCandle(candle, 3600, 0.01);
+      tracker.Fill(s);
+      Check("85 Opening gaps of the week and the day", text + StringFormat(", later %d %d", (int)s.day.weekGap.isFilled, (int)s.day.dayGap.isFilled),
+            "week 100 to 105 filled 0, day 105 to 103 filled 0, later 1 1");
+   }
+
+   static void TestSoupAndBullet()
+   {
+      CDayModelTracker tracker;
+      SBarData candle;
+      SICTModelSnapshot s;
+      s.Reset();
+      datetime day = 1699920000;
+      for(int i = 0; i < 20; i++)
+      {
+         SetBar(candle, day + i * 300, (i == 5) ? 103.0 : 101.0, 99.0, 100.0);
+         tracker.ApplyCandle(candle, 300, 0.01);
+      }
+      SetBar(candle, day + 6000, 104.0, 100.0, 102.0);
+      tracker.ApplyCandle(candle, 300, 0.01);
+      tracker.Fill(s);
+      string text = StringFormat("%d at %.0f", s.turtleSoup.direction, s.turtleSoup.price);
+      SetBar(candle, day + 6300, 105.0, 101.0, 102.0); // Passes a high that is only one candle old
+      tracker.ApplyCandle(candle, 300, 0.01);
+      tracker.Fill(s);
+      Check("86 Turtle Soup needs a high that is at least four candles old", text + StringFormat(", still %s", TimeToString(s.turtleSoup.time, TIME_MINUTES)), "-1 at 103, still 01:40");
+
+      tracker.Reset();
+      datetime hour = day + 10 * 3600;
+      double high[] = {101, 101, 104, 106, 107, 106}, low[] = {99, 99, 100, 102, 104, 101.5};
+      for(int i = 0; i < 6; i++)
+      {
+         SetBar(candle, hour - 600 + i * 300, high[i], low[i], 104.0);
+         tracker.ApplyCandle(candle, 300, 0.01);
+      }
+      tracker.Fill(s);
+      Check("87 Silver Bullet: first gap of the hour and its first touch", StringFormat("%d, %.0f to %.0f, gap %s, touch %s", s.silverBullet.direction, s.silverBullet.lowerPrice,
+            s.silverBullet.upperPrice, TimeToString(s.silverBullet.gapTime, TIME_MINUTES), TimeToString(s.silverBullet.touchTime, TIME_MINUTES)), "1, 101 to 102, gap 10:05, touch 10:15");
+      tracker.Reset();
+      for(int i = 0; i < 6; i++)
+      {
+         SetBar(candle, hour + 3600 + i * 300, high[i], low[i], 104.0);
+         tracker.ApplyCandle(candle, 300, 0.01);
+      }
+      tracker.Fill(s);
+      Check("88 The same candles an hour later are no Silver Bullet", IntegerToString(s.silverBullet.direction), "0");
+   }
+
+   /// @brief The engine's daily levels against MT5's own daily candles.
+   static void TestModelReferences()
+   {
+      MqlRates days[];
+      ArraySetAsSeries(days, true);
+      if(Bars(_Symbol, _Period) < 602 || CopyRates(_Symbol, PERIOD_D1, iTime(_Symbol, _Period, 0) - iTime(_Symbol, _Period, 0) % 86400 - 1, 20, days) != 20)
+      {
+         Line("[SKIP] 89 Daily levels: this chart has too little history");
+         return;
+      }
+      static SMarketContext context;
+      context.Reset();
+      context.marketData.symbol    = _Symbol;
+      context.marketData.timeframe = (ENUM_TIMEFRAMES)_Period;
+      context.marketData.point     = _Point;
+      context.marketData.bid       = iClose(_Symbol, _Period, 0);
+      context.marketData.time      = iTime(_Symbol, _Period, 0);
+      context.marketData.previousCandle.time = iTime(_Symbol, _Period, 1);
+      CICTModelEngine engine;
+      engine.ProcessModels(context);
+      SICTModelSnapshot s = engine.GetSnapshot();
+      double high = days[0].high, low = days[0].low;
+      for(int i = 1; i < 20; i++)
+      {
+         high = MathMax(high, days[i].high);
+         low  = MathMin(low, days[i].low);
+      }
+      bool isInside = (s.previousDay.isReady && s.previousDay.valueLow <= s.previousDay.pointOfControl && s.previousDay.pointOfControl <= s.previousDay.valueHigh);
+      Check("89 Daily levels match MT5's daily candles", StringFormat("%s %s, profile %d, day %s", DoubleToString(s.high20, _Digits), DoubleToString(s.low20, _Digits), (int)isInside, TimeToString(s.previousDay.dayTime, TIME_DATE)),
+            StringFormat("%s %s, profile 1, day %s", DoubleToString(high, _Digits), DoubleToString(low, _Digits), TimeToString(days[0].time, TIME_DATE)));
    }
 
    static string LevelText(const SReferenceLevels &l)
@@ -1073,6 +1293,11 @@ public:
       TestDataOnChart();
       TestHistoryOnChart();
       TestReplayOnChart();
+      TestVolumeProfile();
+      TestFlippedZones();
+      TestDayModel();
+      TestSoupAndBullet();
+      TestModelReferences();
       Line(StringFormat("=== %d passed, %d failed ===", s_passed, s_failed));
 
       int file = FileOpen("SentinelPipelineTests.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);

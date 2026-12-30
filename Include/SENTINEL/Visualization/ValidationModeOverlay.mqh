@@ -70,6 +70,13 @@ public:
       for(int i = 0; i < context.fairValueGaps.activeGapsCount; i++)
          if(context.fairValueGaps.activeGaps[i].creationTime == time)
             Add(marks, context.fairValueGaps.activeGaps[i].direction == FVG_BULLISH ? "bullish FVG" : "bearish FVG");
+      for(int i = 0; i < context.ictModels.flippedCount; i++)
+         if(context.ictModels.flipped[i].flipTime == time)
+            Add(marks, context.ictModels.flipped[i].isGap ? "gap turned inverse" : "block turned breaker");
+      if(context.ictModels.day.judasTime == time)      Add(marks, "Judas swing");
+      if(context.ictModels.day.expansionTime == time)  Add(marks, "PO3 expansion");
+      if(context.ictModels.turtleSoup.time == time)    Add(marks, "Turtle Soup");
+      if(context.ictModels.silverBullet.gapTime == time) Add(marks, "Silver Bullet gap");
       return marks;
    }
 

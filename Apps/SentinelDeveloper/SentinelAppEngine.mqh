@@ -12,6 +12,7 @@
 #include "../../Include/SENTINEL/Engines/OrderBlock/OrderBlockEngine.mqh"
 #include "../../Include/SENTINEL/Engines/FVG/FVGEngine.mqh"
 #include "../../Include/SENTINEL/Engines/DealingRange/DealingRangeEngine.mqh"
+#include "../../Include/SENTINEL/Engines/ICTModels/ICTModelEngine.mqh"
 #include "../../Include/SENTINEL/Engines/Confluence/ConfluenceEngine.mqh"
 #include "../../Include/SENTINEL/Framework/Decisions/ActivityGuide.mqh"
 #include "../../Include/SENTINEL/Framework/Context/HistoryReplay.mqh"
@@ -39,6 +40,7 @@ private:
    CConfluenceEngine              m_confluenceEngine;
    CActivityGuide                 m_activityGuide;
    CDealingRangeEngine            m_dealingRangeEngine;
+   CICTModelEngine                m_ictModelEngine;
    CVisualizationEngine           m_visualizationEngine;
    CICTValidationModule           m_ictValidationModule;
    SICTValidationSnapshot         m_ictChecklist;
@@ -73,6 +75,7 @@ public:
       success &= Start(m_orderBlockEngine);
       success &= Start(m_fvgEngine);
       success &= Start(m_dealingRangeEngine);
+      success &= Start(m_ictModelEngine);
       if(!success)
       {
          Shutdown();
@@ -120,7 +123,7 @@ public:
 
       if(!m_isHistoryReplayed)
       {
-         m_isHistoryReplayed = CHistoryReplay::Run(m_context, APP_REPLAY_CANDLES, m_structureEngine, m_liquidityEngine, m_orderBlockEngine);
+         m_isHistoryReplayed = CHistoryReplay::Run(m_context, APP_REPLAY_CANDLES, m_structureEngine, m_liquidityEngine, m_orderBlockEngine, m_fvgEngine, m_ictModelEngine);
          if(!m_isHistoryReplayed) return false; // Retried on the next tick
       }
 
@@ -162,6 +165,9 @@ public:
 
       m_dealingRangeEngine.ProcessDealingRange(m_context);
       m_context.dealingRange = m_dealingRangeEngine.GetRange();
+
+      m_ictModelEngine.ProcessModels(m_context);
+      m_context.ictModels = m_ictModelEngine.GetSnapshot();
 
       m_ictValidationModule.ValidateContext(m_context, m_ictChecklist);
 
@@ -231,6 +237,7 @@ public:
          m_confluenceEngine.Reset();
          m_activityGuide.Shutdown();
          m_dealingRangeEngine.Shutdown();
+         m_ictModelEngine.Shutdown();
          m_context.Reset();
          m_ictChecklist.Reset();
          m_initialized       = false;
@@ -278,6 +285,8 @@ private:
          case 'F': name = "Fair Value Gaps";  return LAYER_FVG;
          case 'D': name = "Dealing Range";    return LAYER_DEALING_RANGE;
          case 'E': name = "Sessions";         return LAYER_SESSIONS;
+         case 'M': name = "ICT Models";       return LAYER_ICT_MODELS;
+         case 'V': name = "Volume Profile";   return LAYER_VOLUME;
       }
       name = "";
       return LAYER_COUNT;

@@ -8,6 +8,7 @@
 #include "ObjectPoolRenderer.mqh"
 #include "LayerManager.mqh"
 #include "ThemeManager.mqh"
+#include "ICTModelOverlay.mqh"
 
 #define MAX_DRAWN_ZONES 10 ///< Newest order blocks and gaps shown at once, to keep the chart readable
 
@@ -149,6 +150,10 @@ public:
             if(objIdx >= 0)
                pool.SetObjectDetails(objIdx, gap.creationTime, gap.upperPrice, now, gap.lowerPrice,
                                      (gap.direction == FVG_BULLISH ? palette.bullish : palette.bearish), 1, "Fair Value Gap");
+
+            int middle = pool.AcquireObject(LAYER_FVG, OBJ_TREND, StringFormat("FVGMiddle_%d", i)); // Consequent encroachment
+            if(middle >= 0)
+               pool.SetObjectDetails(middle, gap.creationTime, gap.midPrice, now, gap.midPrice, palette.textSecondary, 1, "", STYLE_DOT);
          }
       }
 
@@ -159,6 +164,12 @@ public:
       // 6. Session Layer
       if(layerManager.IsLayerVisible(LAYER_SESSIONS))
          DrawSession(context.session, now, palette, pool);
+
+      // 7. ICT models and volume profile layers
+      if(layerManager.IsLayerVisible(LAYER_ICT_MODELS))
+         CICTModelOverlay::DrawModels(context.ictModels, now, palette, pool);
+      if(layerManager.IsLayerVisible(LAYER_VOLUME))
+         CICTModelOverlay::DrawProfile(context.ictModels.previousDay, now, palette, pool);
    }
 
 private:

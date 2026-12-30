@@ -403,7 +403,18 @@ This log persistently records all user questions, technical discussions, archite
 - **Not performed**: Installing in the owner's MT5, a live alert.
 - **Committed**: `81b2678`.
 - **Then**: Removed the last invented numbers (fixed confidence and volume in Liquidity, Order Flow, Zones and Features). Decision confidence is now the share of modules that delivered data. Tests: modules 79 of 79, the rest unchanged.
-- **Next recommended task**: Install this version, then watch it on XAUUSD M5. New ICT concepts or a volume profile would be new features and need the owner's choice.
+- **Committed**: `df0ba72`.
+
+---
+
+### ICT Models and Volume Profile (Dec 30, 2026)
+- **Owner request**: Build the remaining features, install them, do everything without asking. The owner expects them to make entries more precise.
+- **Tested first**: 11 ideas on M5 and M15, rules written before any result. None of 22 passed (`docs/NEW_IDEAS_TEST.md`).
+- **Decision**: Built as chart information only. No score, alert or signal uses them.
+- **Implemented**: `Engines/ICTModels`, `Engines/Volume/VolumeProfile.mqh`, `Visualization/ICTModelOverlay.mqh`, keys `M` and `V`, panel section "ICT MODELS". The start-up replay now includes gaps and these models.
+- **Not built**: SMT divergence (needs a second market).
+- **Tests performed** (isolated MT5): 46 of 46 targets compile. Structure 23 of 23, modules 96 of 96, framework 19 of 19 on EURUSD and on gold. App checked on M5, M15 and H1.
+- **Next recommended task**: Watch the live alert on XAUUSD M5 for some days.
 
 ---
 

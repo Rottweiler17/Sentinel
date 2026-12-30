@@ -57,6 +57,9 @@ public:
       panel += StringFormat(" %s Dealing Range ('D')   %s Sessions ('E')\n",
                             (visSnap.layerActive[LAYER_DEALING_RANGE] ? "[X]" : "[ ]"),
                             (visSnap.layerActive[LAYER_SESSIONS] ? "[X]" : "[ ]"));
+      panel += StringFormat(" %s ICT Models ('M')   %s Volume ('V')\n",
+                            (visSnap.layerActive[LAYER_ICT_MODELS] ? "[X]" : "[ ]"),
+                            (visSnap.layerActive[LAYER_VOLUME] ? "[X]" : "[ ]"));
       panel += PANEL_LINE;
       panel += " MARKET ACTIVITY GUIDE (last closed candle):\n";
       if(!CActivityGuide::IsSupportedTimeframe((ENUM_TIMEFRAMES)_Period))
@@ -83,19 +86,11 @@ public:
       panel += PANEL_LINE;
       panel += FormatChecklist(checklist, context.structure.externalTrend);
       panel += PANEL_LINE;
-      panel += " STRUCTURE:\n";
-      panel += StringFormat(" Structure Trend:  %-10s | Closed bars analysed: %d\n", trendStr, context.structure.barsProcessed);
-      panel += StringFormat(" Swings (total):   %d major, %d minor | drawn: %d\n", context.structure.totalMajorSwings, context.structure.totalMinorSwings, context.structure.recentSwingsCount);
-      panel += StringFormat(" BOS (total):      %d | drawn: %d\n", context.structure.totalBOS, context.structure.recentBOSCount);
-      panel += StringFormat(" CHOCH (total):    %d | drawn: %d\n", context.structure.totalCHOCH, context.structure.recentCHOCHCount);
-      if(context.structure.latestSwingHigh.price > 0.0)
-         panel += StringFormat(" Latest Swing High: %.2f (Bar %s)\n", context.structure.latestSwingHigh.price, TimeToString(context.structure.latestSwingHigh.time, TIME_DATE|TIME_MINUTES));
-      if(context.structure.latestSwingLow.price > 0.0)
-         panel += StringFormat(" Latest Swing Low:  %.2f (Bar %s)\n", context.structure.latestSwingLow.price, TimeToString(context.structure.latestSwingLow.time, TIME_DATE|TIME_MINUTES));
+      panel += FormatModels(context.ictModels);
+      panel += StringFormat(" STRUCTURE: %s | BOS %d | CHOCH %d | Candles %d\n", trendStr, context.structure.totalBOS, context.structure.totalCHOCH, context.structure.barsProcessed);
+      panel += FormatLevels("Latest swings:", context.structure.latestSwingLow.price, context.structure.latestSwingHigh.price);
       panel += PANEL_LINE;
-      panel += " PERFORMANCE:\n";
-      panel += StringFormat(" Last tick: %.2f ms (drawing %.2f) | Slowest: %.0f ms | Memory: %d MB\n", perf.tickProcessingMs, perf.renderingMs, perf.slowestTickMs, perf.memoryUsedMb);
-      panel += StringFormat(" Chart Objects:    %d active / %d pool size\n", visSnap.totalActiveObjects, visSnap.poolSize);
+      panel += StringFormat(" Last tick: %.2f ms (drawing %.2f) | Slowest: %.0f ms\n Memory: %d MB | Objects: %d of %d\n", perf.tickProcessingMs, perf.renderingMs, perf.slowestTickMs, perf.memoryUsedMb, visSnap.totalActiveObjects, visSnap.poolSize);
       if(visSnap.selectedValidationTime > 0)
       {
          MqlRates candle[];
@@ -137,6 +132,34 @@ public:
             missing += (missing == "" ? "" : ", ") + CICTChecklist::ConditionName((ENUM_ICT_CONDITION)i);
       return StringFormat(" ICT CHECKLIST (%s trend): %d of %d present\n Missing: %s\n A description, NOT a signal.\n", (trend == TREND_BULLISH ? "up" : "down"),
                           checklist.satisfiedCount, (int)ICT_CONDITION_COUNT, (missing == "" ? "none" : missing));
+   }
+
+   /// @brief Kept short: the panel has little room left.
+   static string FormatModels(const SICTModelSnapshot &models)
+   {
+      string text = " ICT MODELS (NOT signals):\n Today: " + PhaseName(models.day) + "\n";
+      text += StringFormat(" Breakers: %d | Inverse gaps: %d\n", models.breakerCount, models.inverseGapCount);
+      text += FormatLevels("20-day range:", models.low20, models.high20);
+      if(!models.previousDay.isReady)
+         return text + " Volume yesterday: waiting for history\n";
+      return text + StringFormat(" Volume yesterday: POC %s, area %s - %s\n", DoubleToString(models.previousDay.pointOfControl, _Digits),
+                                 DoubleToString(models.previousDay.valueLow, _Digits), DoubleToString(models.previousDay.valueHigh, _Digits));
+   }
+
+   static string PhaseName(const SDayModel &day)
+   {
+      string side = (day.judasDirection > 0) ? "up" : "down";
+      switch(day.phase)
+      {
+         case DAY_PHASE_BEFORE:       return "before the Asian range";
+         case DAY_PHASE_ACCUMULATION: return "Asian range forming";
+         case DAY_PHASE_WAITING:      return "inside the Asian range";
+         case DAY_PHASE_MANIPULATION: return day.passedHigh ? "above the Asian range" : "below the Asian range";
+         case DAY_PHASE_JUDAS:        return "Judas swing " + side;
+         case DAY_PHASE_EXPANSION:    return "PO3 expansion " + side;
+         case DAY_PHASE_NO_PATTERN:   return "no Judas swing";
+      }
+      return "not known (needs M1 to H1)";
    }
 
    static string FormatDealingRange(const SDealingRange &range, double price)

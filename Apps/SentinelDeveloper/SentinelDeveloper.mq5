@@ -18,6 +18,8 @@ input bool InpShowOrderBlocks = false; // [ ] Show Order Blocks Layer
 input bool InpShowFVG         = false; // [ ] Show Fair Value Gap Layer
 input bool InpShowDealingRange = false; // [ ] Show Dealing Range Layer (premium, discount, OTE)
 input bool InpShowSessions    = false; // [ ] Show Session Layer (session start, previous day high and low)
+input bool InpShowICTModels   = false; // [ ] Show ICT Models Layer (breakers, Judas, opening gaps, 20-day range)
+input bool InpShowVolume      = false; // [ ] Show Volume Profile Layer (previous day POC and value area)
 
 input bool InpAlertOnActive    = true; // Pop-up when gold turns ACTIVE (M5 and M15 only)
 input int  InpAlertWaitMinutes = 60;   // Minutes to wait before the next pop-up
@@ -49,6 +51,8 @@ int OnInit()
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_FVG, InpShowFVG);
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_DEALING_RANGE, InpShowDealingRange);
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_SESSIONS, InpShowSessions);
+      g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_ICT_MODELS, InpShowICTModels);
+      g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_VOLUME, InpShowVolume);
    }
 
    g_activityAlert.Initialize(InpAlertWaitMinutes);

@@ -277,12 +277,31 @@ At start the app now walks up to 3,000 old candles through Structure, Liquidity 
 
 What is left comes from levels older than 3,000 candles. Start-up took 47 ms at most in that test and the app's first tick 65 ms.
 
+### ICT models and volume profile (2026-12-30)
+
+New engine `Engines/ICTModels`, volume profile in `Engines/Volume/VolumeProfile.mqh`, drawing in `Visualization/ICTModelOverlay.mqh`. Both layers are off at start.
+
+| Key | Shows |
+|---|---|
+| `M` | Breakers, inverse gaps, Asian range, Judas swing, Power of 3 expansion, Turtle Soup, Silver Bullet gap, unfilled new day and new week gaps, 20-day high and low |
+| `V` | Previous day's point of control and value area |
+| `F` | Gaps as before, now with the middle line (consequent encroachment) |
+
+**They are descriptions, not entries.** None beat random entries on 2021 to 2024 (`NEW_IDEAS_TEST.md`, which also holds the exact rules). No score and no alert uses them.
+
+- Time-of-day models work on M1 to H1, in broker hours.
+- Only the newest three breakers and three inverse gaps are drawn. The panel shows the full counts.
+- A block or gap created and removed while the terminal was offline is missed until the next reload.
+- **Tests:** 46 of 46 targets compile, structure 23 of 23, modules 96 of 96 (73 to 89 are new), framework 19 of 19. App checked on M5, M15 and H1: levels equal MT5's daily candles, both keys, and removal.
+- The first tick now takes about 100 ms, later ticks 0.3 ms or less.
+
 ### Known limits (2026-12-30)
 
 - **Order Flow** is an estimate from the trend and volume spikes. MT5 candles do not separate buying from selling, so it adds no independent information.
-- **Volume profile** (POC, VAH, VAL) is not built.
+- **Volume profile** uses tick volume (number of price changes). Spot gold has no central traded volume.
+- **SMT divergence** is not built: it needs a second market, such as silver.
 - **Session hours** assume broker time GMT+2, or GMT+3 in the US summer.
-- **After a reload**, liquidity levels older than 3,000 candles are missing (see below).
+- **After a reload**, liquidity levels older than 3,000 candles are missing (see above).
 
 ### Structure rules now implemented
 1. Only closed candles are used. History and live candles go through the same code.
