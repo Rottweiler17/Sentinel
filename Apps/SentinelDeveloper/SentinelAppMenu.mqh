@@ -69,7 +69,7 @@ public:
             panel += StringFormat(" Trend %.0f | Volume %.0f | Order flow %.0f | Session %.0f", activity.trendScore, activity.volumeScore, activity.orderFlowScore, activity.sessionScore);
          }
          panel += "\n Shows how much price may move, NOT which way.\n";
-         if(StringFind(_Symbol, "XAU") < 0)
+         if(!CActivityGuide::IsSupportedSymbol(_Symbol))
             panel += " Only measured on gold, not on this symbol.\n";
       }
       panel += "------------------------------------------------------\n";

@@ -177,6 +177,25 @@ These 12 trading days came after all earlier measurements. The rule was set befo
 - On M15 and H1, ACTIVE added nothing beyond the hour of day. Twelve days are too few to settle that.
 - The panel therefore shows a level on M5 and M15 only. On every other timeframe it says DO NOT USE ON THIS TIMEFRAME.
 
+### Activity alert (2026-12-30)
+
+An MT5 pop-up when the activity guide changes to ACTIVE on a closed candle. Gold only, M5 and M15 only. It says price may move more, not which way. Code: `Framework/Decisions/ActivityAlert.mqh`.
+
+- `InpAlertOnActive` turns it on or off (on by default). `InpAlertWaitMinutes` is the shortest time between two pop-ups (60 by default, 0 for every change).
+- Loading the indicator while the market is already ACTIVE stays silent. Reloading or changing timeframe restarts the waiting time.
+
+How often it would have fired, July 2021 to December 2026:
+
+| Waiting time | M5, per day | M15, per day |
+|---|---|---|
+| None | 11.7 | 4.3 |
+| 60 minutes (default) | 7.1 | 3.7 |
+| 120 minutes | 5.3 | 3.1 |
+
+The range of the hour after an alert was 1.13 times the average on M5 and 1.29 times on M15 with the default setting. Part of that is the time of day, so the alert is a modest hint, not a strong one.
+
+Checked by replaying real M5 candles as ticks in an isolated MT5: 80 of 80 candles had the expected score and 9 of 9 alerts fired on the expected candle. M15 was only checked for being switched on, not for a full alert.
+
 ### Dealing range, premium, discount and OTE (2026-12-30)
 
 A chart layer, off by default. Press `D` to show it. The panel always lists the numbers. Code: `Engines/DealingRange`.
@@ -187,7 +206,7 @@ A chart layer, off by default. Press `D` to show it. The panel always lists the 
 4. OTE is the zone where 61.8% to 79% of the move has been given back.
 5. Only closed candles change the range, so the zones move as new highs or lows close.
 
-It describes where price is. No score, activity level or other engine uses it, and **it has not been tested for predicting direction**.
+It describes where price is. No score, activity level or other engine uses it, and **it did not help predict direction** when tested on 2021 to 2024 (see `DEALING_RANGE_TEST.md`).
 
 | 16,287 real XAUUSD M5 candles | |
 |---|---|

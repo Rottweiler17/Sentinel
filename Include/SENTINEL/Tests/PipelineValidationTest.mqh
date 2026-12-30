@@ -17,6 +17,7 @@
 #include "../Framework/Features/FeatureEngine.mqh"
 #include "../Framework/Decisions/DecisionEngine.mqh"
 #include "../Framework/Decisions/ActivityGuide.mqh"
+#include "../Framework/Decisions/ActivityAlert.mqh"
 #include "../Framework/Context/ContextEngine.mqh"
 
 /// @class CEventCounter
@@ -676,6 +677,38 @@ private:
       delete engine;
    }
 
+   /// @brief Feeds one M5 candle per letter (Q, N, A or ? for unknown), three ticks each. Returns the candles that alerted.
+   static string AlertText(int waitMinutes, const string levels)
+   {
+      CActivityAlert alert;
+      alert.Initialize(waitMinutes);
+      string fired = "";
+      for(int i = 0; i < StringLen(levels); i++)
+      {
+         SActivityReading r;
+         r.Reset();
+         ushort letter = StringGetCharacter(levels, i);
+         r.level      = (letter == 'A') ? ACTIVITY_ACTIVE : (letter == 'N') ? ACTIVITY_NORMAL : (letter == 'Q') ? ACTIVITY_QUIET : ACTIVITY_UNKNOWN;
+         r.candleTime = (datetime)(1700006400 + i * 300);
+         for(int tick = 0; tick < 3; tick++)
+            if(alert.IsDue(r)) fired += IntegerToString(i) + " ";
+      }
+      return fired;
+   }
+
+   static void TestActivityAlert()
+   {
+      Check("54 One alert per change to ACTIVE", AlertText(0, "NAAANAQA"), "1 5 7 ");
+      Check("55 Loading while already ACTIVE stays silent", AlertText(0, "??AAANA"), "6 ");
+      Check("56 No second alert within the waiting time", AlertText(15, "NANANANA"), "1 5 ");
+      SActivityReading r;
+      r.Reset();
+      r.score = 55.98;
+      Check("57 The message names the chart and gives no direction", CActivityAlert::Message("XAUUSD.pc", PERIOD_M5, r),
+            "SENTINEL: XAUUSD.pc M5 turned ACTIVE (score 56). Price may move more than usual, in either direction. Not a buy or sell signal.");
+      Check("58 Alerts are for gold only", StringFormat("%d %d %d", (int)CActivityGuide::IsSupportedSymbol("XAUUSD.pc"), (int)CActivityGuide::IsSupportedSymbol("EURUSD"), (int)CActivityGuide::IsSupportedSymbol("MSFT")), "1 0 0");
+   }
+
    /// @brief Uses the current chart. Skipped, not passed, when it has no history or price.
    static void TestDataOnChart()
    {
@@ -741,6 +774,7 @@ public:
       TestOrderBlocks();
       TestActivityGuide();
       TestDealingRange();
+      TestActivityAlert();
       TestDataOnChart();
       Line(StringFormat("=== %d passed, %d failed ===", s_passed, s_failed));
 

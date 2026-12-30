@@ -9,6 +9,7 @@
 #property strict
 
 #include "SentinelAppEngine.mqh"
+#include "../../Include/SENTINEL/Framework/Decisions/ActivityAlert.mqh"
 
 // Developer Control Panel Layer Toggles (Sprint 1: Structure Only)
 input bool InpShowStructure   = true;  // [X] Show Market Structure Layer (Swings, BOS, CHOCH)
@@ -18,8 +19,13 @@ input bool InpShowFVG         = false; // [ ] Show Fair Value Gap Layer
 input bool InpShowDealingRange = false; // [ ] Show Dealing Range Layer (premium, discount, OTE)
 input bool InpShowSessions    = false; // [ ] Show Session Layer
 
+input bool InpAlertOnActive    = true; // Pop-up when gold turns ACTIVE (M5 and M15 only)
+input int  InpAlertWaitMinutes = 60;   // Minutes to wait before the next pop-up
+
 // Application Instance
 CSentinelAppEngine g_appEngine;
+CActivityAlert     g_activityAlert;
+bool               g_alertEnabled = false;
 
 //+------------------------------------------------------------------+
 //| Custom indicator initialization function                         |
@@ -44,6 +50,10 @@ int OnInit()
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_DEALING_RANGE, InpShowDealingRange);
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_SESSIONS, InpShowSessions);
    }
+
+   g_activityAlert.Initialize(InpAlertWaitMinutes);
+   g_alertEnabled = InpAlertOnActive && CActivityGuide::IsSupportedTimeframe((ENUM_TIMEFRAMES)_Period) && CActivityGuide::IsSupportedSymbol(_Symbol);
+   Print("[SENTINEL-INIT] Activity alert is ", (g_alertEnabled ? "ON" : "OFF"));
 
    Print("[SENTINEL-INIT] SentinelDeveloper Application Ready and Active (Sprint 1: Structure).");
    return(INIT_SUCCEEDED);
@@ -74,6 +84,13 @@ int OnCalculate(const int rates_total,
                 const int &spread[])
 {
    g_appEngine.ProcessTickCycle();
+
+   if(g_alertEnabled)
+   {
+      SActivityReading activity = g_appEngine.GetActivity();
+      if(g_activityAlert.IsDue(activity))
+         Alert(CActivityAlert::Message(_Symbol, (ENUM_TIMEFRAMES)_Period, activity));
+   }
    return(rates_total);
 }
 

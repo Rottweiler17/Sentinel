@@ -340,9 +340,33 @@ This log persistently records all user questions, technical discussions, archite
 - **Files modified**: `MarketContext.mqh`, `OverlayManager.mqh`, `ObjectPoolRenderer.mqh`, `LayerManager.mqh`, `VisualizationTypes.mqh`, `SentinelAppEngine.mqh`, `SentinelAppMenu.mqh`, `SentinelDeveloper.mq5`, `PipelineValidationTest.mqh`.
 - **Tests performed** (isolated MT5, no account): Structure 23 of 23, modules 59 of 59. Independent Python version had 0 differences on 16,287 candles. App checked on M5, M15 and H1 at two dates; 0 objects left after removal.
 - **Compilation**: All engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
-- **Not performed**: Pressing the `D` key (the layer was switched on through its input), testing whether the zones help.
+- **Not performed**: Pressing the `D` key (the layer was switched on through its input). The owner later confirmed the key works.
 - **Installed in MT5** (owner approved, Dec 30): app and both test scripts compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-30_c` (verified).
 - **Next recommended task**: Commit, then test whether order blocks and gaps do better in discount or premium.
+
+---
+
+### Dealing Range Tested for Direction (Dec 30, 2026)
+- **Owner request**: Committed and pushed (`d12402b`), confirmed the `D` key works. Continued with the agreed next step.
+- **Test**: Do order blocks, gaps and OTE do better on the right side of the dealing range? Rules were written first. 18 setups on M5, M15 and H1, July 2021 to December 2024.
+- **Result**: 0 of 18 passed. Right side against wrong side: no proven difference in 6 comparisons. Details are in `docs/DEALING_RANGE_TEST.md`.
+- **Decision**: 2025 and 2026 were not opened. The zones stay as a chart layer only.
+- **Files added**: `docs/DEALING_RANGE_TEST.md`, scripts 12 and 13 in `Research/DirectionTest`. No app code changed.
+- **Next recommended task**: An alert when the activity guide turns ACTIVE, the one result that has held up.
+
+---
+
+### Activity Alert (Dec 30, 2026)
+- **Owner request**: "Add the alert".
+- **Decision**: Measured first. M5 would alert about 12 times a day, so a waiting time was added (60 minutes by default, about 7 a day on M5 and 4 on M15).
+- **Files added**: `Framework/Decisions/ActivityAlert.mqh`, `Research/DirectionTest/14_alert_replay.mq5`.
+- **Files modified**: `SentinelDeveloper.mq5` (two inputs and the pop-up), `SentinelAppMenu.mqh`, `ActivityGuide.mqh` (shared gold check), `PipelineValidationTest.mqh` (tests 54 to 58).
+- **Tests performed** (isolated MT5, no account): Structure 23 of 23, modules 64 of 64. The pop-up window appeared. No alert when switched off, on H1 or on a symbol without XAU in its name. Replay: 80 of 80 candles and 9 of 9 alerts as expected.
+- **Investigated**: Early replays gave wrong scores. Cause: MT5 deletes the current day's preloaded candles of a custom symbol once ticks arrive. The replay was at fault, not Sentinel. Future replays must preload the current day as ticks (`CustomTicksReplace`).
+- **Compilation**: 26 of 44 targets have 0 errors, the same as before. 18 old test files still fail.
+- **Not performed**: A live alert, a full M15 alert replay.
+- **Installed in MT5** (owner approved, Dec 30): app and both test scripts compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-30_d` (verified).
+- **Next recommended task**: Commit, then watch the alert for a few days.
 
 ---
 

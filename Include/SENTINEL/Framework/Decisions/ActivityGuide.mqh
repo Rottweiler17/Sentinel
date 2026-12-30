@@ -116,6 +116,9 @@ public:
       return timeframe == PERIOD_M5 || timeframe == PERIOD_M15;
    }
 
+   /// @brief The guide was only measured on gold.
+   static bool IsSupportedSymbol(const string symbol) { return StringFind(symbol, "XAU") >= 0; }
+
    static string LevelName(ENUM_ACTIVITY_LEVEL level)
    {
       switch(level)
