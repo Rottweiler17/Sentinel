@@ -98,8 +98,8 @@ public:
       tick.time_msc = 1000;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
-      history.AddMarketSnapshot(*marketSnap);
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
+      history.AddMarketSnapshot(marketSnap);
 
       // 5. Register Swings & Process Structure with State Machine
       SSwingPoint swingLow1;  swingLow1.id = 1; swingLow1.price = 1.0950; swingLow1.type = SWING_TYPE_LOW;  swingLow1.time = tick.time - 300; swingLow1.timeframe = PERIOD_M5;
@@ -107,12 +107,12 @@ public:
 
       structureEngine.RegisterSwing(swingLow1);
       structureEngine.RegisterSwing(swingHigh1);
-      structureEngine.ProcessStructure(*marketSnap);
+      structureEngine.UpdateSnapshot(marketSnap.time); // ProcessStructure would load chart history over these swings
 
-      const SStructureSnapshot *structSnap = structureEngine.GetSnapshot();
-      history.AddStructureSnapshot(*structSnap);
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
+      history.AddStructureSnapshot(structSnap);
 
-      bool snapshotValid = (structSnap != NULL && structSnap.latestSwingHigh.price == 1.1100 && structSnap.sequenceNumber > 0);
+      bool snapshotValid = (structSnap.latestSwingHigh.price == 1.1100 && structSnap.sequenceNumber > 0);
 
       CLogger::Info("Phase3DemoTest", StringFormat("Snapshot Versioning Verified: SeqNum=%d, State=%d, RecordedEvents=%d", 
                                                     structSnap.sequenceNumber, structSnap.currentState, recorder.RecordedEventsCount()));

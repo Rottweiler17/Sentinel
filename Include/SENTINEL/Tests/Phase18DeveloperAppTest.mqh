@@ -4,7 +4,7 @@
 //+------------------------------------------------------------------+
 #property strict
 
-#include "../../Apps/SentinelDeveloper/SentinelAppEngine.mqh"
+#include "../../../Apps/SentinelDeveloper/SentinelAppEngine.mqh"
 
 /// @class CPhase18DeveloperAppTest
 /// @brief Integration test suite validating Sentinel Developer Application initialization, tick processing, and shutdown.

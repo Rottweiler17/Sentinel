@@ -90,7 +90,7 @@ public:
       tick.time_msc = 1000500;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
 
       // 5. Simulate Swings for Equal Highs (EQH) Detection
       SSwingPoint swingHigh1; swingHigh1.id = 1; swingHigh1.price = 1.1050; swingHigh1.type = SWING_TYPE_HIGH; swingHigh1.time = tick.time - 300; swingHigh1.timeframe = PERIOD_M5;
@@ -98,15 +98,15 @@ public:
 
       structureEngine.RegisterSwing(swingHigh1);
       structureEngine.RegisterSwing(swingHigh2);
-      structureEngine.ProcessStructure(*marketSnap);
-      const SStructureSnapshot *structSnap = structureEngine.GetSnapshot();
+      structureEngine.ProcessStructure(marketSnap);
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
 
       // 6. Process Liquidity Engine Pipeline
-      liquidityEngine.ProcessLiquidity(*marketSnap, *structSnap);
+      liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
 
       // 7. Verify SLiquiditySnapshot Confidence & Lifecycle State
-      const SLiquiditySnapshot *liqSnap = liquidityEngine.GetSnapshot();
-      bool snapshotValid = (liqSnap != NULL && liqSnap.sequenceNumber > 0);
+      SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
+      bool snapshotValid = (liqSnap.sequenceNumber > 0);
 
       CLogger::Info("Phase4DemoTest", StringFormat("LiquiditySnapshot Verified: ActivePools=%d, Confidence=%.1f%%, Source=%s", 
                                                     liqSnap.activePoolsCount, liqSnap.overallConfidence, liqSnap.confidenceSource));

@@ -82,15 +82,15 @@ public:
          return false;
       }
 
-      // 4. Simulate Market Tick & Snapshot Creation (Hour 14 represents London/NY Overlap)
+      // 4. Simulate Market Tick & Snapshot Creation (17:30 broker time is 14:30 UTC in summer, the London/NY overlap)
       MqlTick tick;
-      tick.time     = D'2026.08.05 14:30:00';
+      tick.time     = D'2026.08.05 17:30:00';
       tick.bid      = 1.1000;
       tick.ask      = 1.1002;
       tick.time_msc = 1000950;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
 
       // 5. Generate Structure, Liquidity & Zone Snapshots
       SSwingPoint swingHigh; swingHigh.id = 1; swingHigh.price = 1.1050; swingHigh.type = SWING_TYPE_HIGH; swingHigh.time = tick.time - 200; swingHigh.timeframe = PERIOD_M5;
@@ -98,28 +98,36 @@ public:
 
       structureEngine.RegisterSwing(swingHigh);
       structureEngine.RegisterSwing(swingLow);
-      structureEngine.ProcessStructure(*marketSnap);
-      const SStructureSnapshot *structSnap = structureEngine.GetSnapshot();
+      structureEngine.ProcessStructure(marketSnap);
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
 
-      liquidityEngine.ProcessLiquidity(*marketSnap, *structSnap);
-      const SLiquiditySnapshot *liqSnap = liquidityEngine.GetSnapshot();
+      liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
+      SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
 
-      zoneEngine.ProcessZones(*marketSnap, *structSnap, *liqSnap);
-      const SZoneSnapshot *zoneSnap = zoneEngine.GetSnapshot();
+      zoneEngine.ProcessZones(marketSnap, structSnap, liqSnap);
+      SZoneSnapshot zoneSnap = zoneEngine.GetSnapshot();
 
       // 6. Build base MarketContext
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, sessionEngine.GetSnapshot()[0]);
-      const SMarketContext *baseContext = contextEngine.GetContext();
+      // Parts this phase does not cover
+      SMarketStateSnapshot noState; noState.Reset();
+      SVolumeSnapshot noVolume; noVolume.Reset();
+      SOrderFlowSnapshot noOrderFlow; noOrderFlow.Reset();
+      SFeatureSnapshot noFeatures; noFeatures.Reset();
+      SDecisionSnapshot noDecisions; noDecisions.Reset();
+      SOrderBlockSnapshot noOrderBlocks; noOrderBlocks.Reset();
+      SFVGSnapshot noGaps; noGaps.Reset();
+
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionEngine.GetSnapshot(), noState, noVolume, noOrderFlow, noFeatures, noDecisions, noOrderBlocks, noGaps);
+      SMarketContext baseContext = contextEngine.GetContext();
 
       // 7. Update Session Engine and then rebuild context with updated Session Snapshot
-      sessionEngine.ProcessSession(*baseContext);
-      const SSessionSnapshot *sessionSnap = sessionEngine.GetSnapshot();
+      sessionEngine.ProcessSession(baseContext);
+      SSessionSnapshot sessionSnap = sessionEngine.GetSnapshot();
 
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, *sessionSnap);
-      const SMarketContext *updatedContext = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionSnap, noState, noVolume, noOrderFlow, noFeatures, noDecisions, noOrderBlocks, noGaps);
+      SMarketContext updatedContext = contextEngine.GetContext();
 
-      bool success = (updatedContext != NULL && 
-                      updatedContext.session.currentSession == SESSION_OVERLAP_LDN_NY && 
+      bool success = (updatedContext.session.currentSession == SESSION_MKT_OVERLAP_LDN_NY && 
                       updatedContext.session.stats.openPrice == 1.1000);
 
       CLogger::Info("Phase7DemoTest", StringFormat("Session Context Verified: SeqNum=%d, Session=%d, OpenPrice=%.5f, DailyOpen=%.5f", 

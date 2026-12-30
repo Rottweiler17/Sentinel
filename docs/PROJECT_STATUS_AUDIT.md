@@ -15,7 +15,7 @@ The findings below describe commit `ad43386`. These have since been fixed in the
 | Misleading quality percentage | Removed; the panel shows real totals |
 | Missing `previousCandle`, `point`, symbol, timeframe, tick volume | Filled in |
 
-**Still open:** the 18 non-compiling test files, V2-V6, `trendStrength`, and everything in section 5. Order Blocks and FVG were repaired later (see below).
+**Still open:** V2-V6, `trendStrength`, and everything in section 5. Order Blocks and FVG were repaired later (see below).
 
 **Checked on real XAUUSD prices** (81,434 M1 candles, 1 Oct to 21 Dec 2026, offline MT5):
 
@@ -177,6 +177,17 @@ These 12 trading days came after all earlier measurements. The rule was set befo
 - On M15 and H1, ACTIVE added nothing beyond the hour of day. Twelve days are too few to settle that.
 - The panel therefore shows a level on M5 and M15 only. On every other timeframe it says DO NOT USE ON THIS TIMEFRAME.
 
+### Old phase tests (2026-12-30)
+
+All 18 test files that did not compile now do. All 45 compile targets have 0 errors. `Apps/SentinelTests/SentinelFrameworkTests.mq5` runs 19 of them; the four Phase 15 to 18 demos only print text and are compiled, not run.
+
+- Cause: most used pointers to structs, which MQL5 does not allow. The engines had been converted earlier, the tests had not.
+- Bug found and fixed: `CObjectPool.Release` never returned an object, and `Capacity` reported double. No engine or app code uses this class.
+- Three tests expected old behaviour (UTC session hours, volume per tick, no chart history) and were updated.
+- Four checks could never fail (`>= 0`). Two now require at least one event, two were removed.
+
+These tests are mostly shallow: they show that the engines start, connect and return values, not that the values are right. The structure (23) and module (64) tests do that.
+
 ### Activity alert (2026-12-30)
 
 An MT5 pop-up when the activity guide changes to ACTIVE on a closed candle. Gold only, M5 and M15 only. It says price may move more, not which way. Code: `Framework/Decisions/ActivityAlert.mqh`.
@@ -234,7 +245,7 @@ Rules 3, 5 and 6 are definitions chosen for this project, not market facts. Chan
 1. **The app compiles and runs, but only part of the framework is in it.** Seven of 16 engines/modules do not compile and are not used by the app: Data, Context, Zone, Volume, Order Flow, Feature and Decision.
 2. **The Structure engine is not reliable yet.** It repeats the same break on every tick, cannot return to a bearish trend while running live, and confirms swings one candle early.
 3. **FVG and Order Block detection cannot fire in the app**, because inputs they need are never filled in.
-4. **There is no working test safety net.** 18 of 23 test files do not compile, and nothing in the repo runs any of them.
+4. **There is no working test safety net.** 18 of 23 test files do not compile, and nothing in the repo runs any of them. *(Fixed 2026-12-30, see "Old phase tests".)*
 5. **No engine is quantitatively validated.** Phase documents marked "COMPLETED & VERIFIED" should not be read that way.
 6. **The read-only rule holds.** No order, position or trade API is used anywhere in `Apps/` or `Include/`.
 

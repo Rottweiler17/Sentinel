@@ -23,14 +23,14 @@ private:
 public:
    /// @brief Constructor initializing initial pool capacity and expansion chunk size.
    CObjectPool(int initialCapacity = SENTINEL_OBJECT_POOL_SIZE, int chunkSize = SENTINEL_OBJECT_POOL_CHUNK)
-      : m_capacity(initialCapacity > 0 ? initialCapacity : 100),
+      : m_capacity(0),
         m_chunkSize(chunkSize > 0 ? chunkSize : 32),
         m_peakUsage(0)
    {
       m_availablePool.FreeMode(true);
       m_activePool.FreeMode(false);
 
-      ExpandPool(m_capacity);
+      ExpandPool(initialCapacity > 0 ? initialCapacity : 100); // Also sets m_capacity
    }
 
    /// @brief Destructor clearing all pool instances.
@@ -66,10 +66,12 @@ public:
       if(obj == NULL)
          return false;
 
-      int index = m_activePool.Search(obj);
-      if(index >= 0)
+      // CArrayObj::Search only works on sorted arrays, so look for the pointer directly
+      for(int i = m_activePool.Total() - 1; i >= 0; i--)
       {
-         T *detached = m_activePool.Detach(index);
+         if(m_activePool.At(i) != obj)
+            continue;
+         T *detached = m_activePool.Detach(i);
          m_availablePool.Add(detached);
          return true;
       }

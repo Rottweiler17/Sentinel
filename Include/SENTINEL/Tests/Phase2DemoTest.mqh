@@ -89,8 +89,8 @@ public:
       dataEngine.OnTick(simTick);
 
       // 5. Verify Immutable MarketDataSnapshot
-      const SMarketDataSnapshot *snapshot = dataEngine.GetSnapshot();
-      bool snapshotValid = (snapshot != NULL && snapshot.bid == simTick.bid && snapshot.symbol == _Symbol);
+      SMarketDataSnapshot snapshot = dataEngine.GetSnapshot();
+      bool snapshotValid = (snapshot.bid == simTick.bid && snapshot.symbol == _Symbol);
 
       CLogger::Info("Phase2DemoTest", StringFormat("Snapshot Verified: Symbol=%s, Bid=%.5f, Spread=%d pts", 
                                                  snapshot.symbol, snapshot.bid, snapshot.spread));

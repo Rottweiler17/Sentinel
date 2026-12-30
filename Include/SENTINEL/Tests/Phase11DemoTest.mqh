@@ -103,7 +103,7 @@ public:
       tick.time_msc = 1001100;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
 
       // 5. Generate Base Snapshots
       SSwingPoint swingHigh; swingHigh.id = 1; swingHigh.price = 1.1050; swingHigh.type = SWING_TYPE_HIGH; swingHigh.time = tick.time - 200; swingHigh.timeframe = PERIOD_M5;
@@ -111,51 +111,55 @@ public:
 
       structureEngine.RegisterSwing(swingHigh);
       structureEngine.RegisterSwing(swingLow);
-      structureEngine.ProcessStructure(*marketSnap);
-      const SStructureSnapshot *structSnap = structureEngine.GetSnapshot();
+      structureEngine.ProcessStructure(marketSnap);
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
 
-      liquidityEngine.ProcessLiquidity(*marketSnap, *structSnap);
-      const SLiquiditySnapshot *liqSnap = liquidityEngine.GetSnapshot();
+      liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
+      SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
 
-      zoneEngine.ProcessZones(*marketSnap, *structSnap, *liqSnap);
-      const SZoneSnapshot *zoneSnap = zoneEngine.GetSnapshot();
+      zoneEngine.ProcessZones(marketSnap, structSnap, liqSnap);
+      SZoneSnapshot zoneSnap = zoneEngine.GetSnapshot();
 
       // Build base Context with placeholders
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, 
-                                  sessionEngine.GetSnapshot()[0], 
-                                  stateEngine.GetSnapshot()[0], 
-                                  volumeEngine.GetSnapshot()[0], 
-                                  orderFlowEngine.GetSnapshot()[0],
-                                  featureEngine.GetSnapshot()[0]);
-      const SMarketContext *baseContext = contextEngine.GetContext();
+      // Parts this phase does not cover
+      SDecisionSnapshot noDecisions; noDecisions.Reset();
+      SOrderBlockSnapshot noOrderBlocks; noOrderBlocks.Reset();
+      SFVGSnapshot noGaps; noGaps.Reset();
+
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, 
+                                  sessionEngine.GetSnapshot(), 
+                                  stateEngine.GetSnapshot(), 
+                                  volumeEngine.GetSnapshot(), 
+                                  orderFlowEngine.GetSnapshot(),
+                                  featureEngine.GetSnapshot(), noDecisions, noOrderBlocks, noGaps);
+      SMarketContext baseContext = contextEngine.GetContext();
 
       // Update Session & State & Volume & OrderFlow
-      sessionEngine.ProcessSession(*baseContext);
-      const SSessionSnapshot *sessionSnap = sessionEngine.GetSnapshot();
+      sessionEngine.ProcessSession(baseContext);
+      SSessionSnapshot sessionSnap = sessionEngine.GetSnapshot();
 
-      stateEngine.ProcessState(*baseContext);
-      const SMarketStateSnapshot *stateSnap = stateEngine.GetSnapshot();
+      stateEngine.ProcessState(baseContext);
+      SMarketStateSnapshot stateSnap = stateEngine.GetSnapshot();
 
-      volumeEngine.ProcessVolume(*baseContext);
-      const SVolumeSnapshot *volumeSnap = volumeEngine.GetSnapshot();
+      volumeEngine.ProcessVolume(baseContext);
+      SVolumeSnapshot volumeSnap = volumeEngine.GetSnapshot();
 
-      orderFlowEngine.ProcessOrderFlow(*baseContext);
-      const SOrderFlowSnapshot *orderFlowSnap = orderFlowEngine.GetSnapshot();
+      orderFlowEngine.ProcessOrderFlow(baseContext);
+      SOrderFlowSnapshot orderFlowSnap = orderFlowEngine.GetSnapshot();
 
       // Re-create context for feature calculations
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, *sessionSnap, *stateSnap, *volumeSnap, *orderFlowSnap, featureEngine.GetSnapshot()[0]);
-      const SMarketContext *contextForFeatures = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionSnap, stateSnap, volumeSnap, orderFlowSnap, featureEngine.GetSnapshot(), noDecisions, noOrderBlocks, noGaps);
+      SMarketContext contextForFeatures = contextEngine.GetContext();
 
       // 6. Update features
-      featureEngine.ProcessFeatures(*contextForFeatures);
-      const SFeatureSnapshot *featuresSnap = featureEngine.GetSnapshot();
+      featureEngine.ProcessFeatures(contextForFeatures);
+      SFeatureSnapshot featuresSnap = featureEngine.GetSnapshot();
 
       // Rebuild context with updated features snapshot
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, *sessionSnap, *stateSnap, *volumeSnap, *orderFlowSnap, *featuresSnap);
-      const SMarketContext *updatedContext = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionSnap, stateSnap, volumeSnap, orderFlowSnap, featuresSnap, noDecisions, noOrderBlocks, noGaps);
+      SMarketContext updatedContext = contextEngine.GetContext();
 
-      bool success = (updatedContext != NULL && 
-                      updatedContext.features.sequenceNumber > 0 && 
+      bool success = (updatedContext.features.sequenceNumber > 0 && 
                       updatedContext.features.trendStrength.confidence > 0.0);
 
       CLogger::Info("Phase11DemoTest", StringFormat("Features Context Verified: SeqNum=%d, TrendRaw=%.2f, TrendNorm=%.2f, SessionRaw=%.2f, OverallConfidence=%.2f%%", 

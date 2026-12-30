@@ -32,10 +32,10 @@ public:
          CLogger::Info("ZoneTestListener", StringFormat("EVENT_MKT_ZONE_CREATED Received #%d | MidPrice: %.5f | Payload: %s", 
                                                          m_zoneCreatedEvents, event.priceValue, event.payloadJson));
       }
-      else if(event.type == EVENT_MKT_ZONE_INVALIDATED)
+      else if(event.type == EVENT_MKT_ZONE_MITIGATED)
       {
          m_zoneInvalidatedEvents++;
-         CLogger::Info("ZoneTestListener", StringFormat("EVENT_MKT_ZONE_INVALIDATED Received #%d | MidPrice: %.5f | Payload: %s", 
+         CLogger::Info("ZoneTestListener", StringFormat("EVENT_MKT_ZONE_MITIGATED Received #%d | MidPrice: %.5f | Payload: %s", 
                                                             m_zoneInvalidatedEvents, event.priceValue, event.payloadJson));
       }
    }
@@ -66,9 +66,9 @@ public:
 
       // 2. Subscribe Listener & Recorder to Zone Events
       bus.Subscribe(EVENT_MKT_ZONE_CREATED, &listener);
-      bus.Subscribe(EVENT_MKT_ZONE_INVALIDATED, &listener);
+      bus.Subscribe(EVENT_MKT_ZONE_MITIGATED, &listener);
       bus.Subscribe(EVENT_MKT_ZONE_CREATED, &recorder);
-      bus.Subscribe(EVENT_MKT_ZONE_INVALIDATED, &recorder);
+      bus.Subscribe(EVENT_MKT_ZONE_MITIGATED, &recorder);
 
       // 3. Initialize Core Engines
       CDataEngine dataEngine;
@@ -93,7 +93,7 @@ public:
       tick.time_msc = 1000800;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
 
       // 5. Register Swings & Generate Structure & Liquidity Snapshots
       SSwingPoint swingHigh; swingHigh.id = 1; swingHigh.price = 1.1050; swingHigh.type = SWING_TYPE_HIGH; swingHigh.time = tick.time - 200; swingHigh.timeframe = PERIOD_M5;
@@ -101,18 +101,18 @@ public:
 
       structureEngine.RegisterSwing(swingHigh);
       structureEngine.RegisterSwing(swingLow);
-      structureEngine.ProcessStructure(*marketSnap);
-      const SStructureSnapshot *structSnap = structureEngine.GetSnapshot();
+      structureEngine.ProcessStructure(marketSnap);
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
 
-      liquidityEngine.ProcessLiquidity(*marketSnap, *structSnap);
-      const SLiquiditySnapshot *liqSnap = liquidityEngine.GetSnapshot();
+      liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
+      SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
 
       // 6. Process Generic Zone Framework Pipeline
-      zoneEngine.ProcessZones(*marketSnap, *structSnap, *liqSnap);
+      zoneEngine.ProcessZones(marketSnap, structSnap, liqSnap);
 
       // 7. Verify SZoneSnapshot
-      const SZoneSnapshot *zoneSnap = zoneEngine.GetSnapshot();
-      bool snapshotValid = (zoneSnap != NULL && zoneSnap.sequenceNumber > 0);
+      SZoneSnapshot zoneSnap = zoneEngine.GetSnapshot();
+      bool snapshotValid = (zoneSnap.sequenceNumber > 0);
 
       CLogger::Info("Phase5DemoTest", StringFormat("ZoneSnapshot Verified: ActiveZones=%d, MergedZones=%d, QualityScore=%.2f", 
                                                     zoneSnap.activeZonesCount, zoneSnap.mergedZonesCount, zoneSnap.zoneQualityScore));
@@ -125,7 +125,7 @@ public:
       CLogger::Flush();
       CLogger::Shutdown();
 
-      bool success = (snapshotValid && listener.ZoneCreatedEvents() >= 0);
+      bool success = (snapshotValid && listener.ZoneCreatedEvents() > 0);
       PrintFormat("=== Phase 5 Generic Zone Framework Demonstration Result: %s ===", success ? "PASSED" : "FAILED");
       return success;
    }

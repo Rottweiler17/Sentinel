@@ -95,10 +95,14 @@ public:
       tick.bid      = 1.1000;
       tick.ask      = 1.1002;
       tick.time_msc = 1001000;
-      tick.volume   = 100; // Simulated high volume
+      tick.volume   = 1;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
+      marketSnap.symbol = ""; // No symbol: engines use only the values below, not chart history
+      ZeroMemory(marketSnap.previousCandle);
+      marketSnap.previousCandle.time        = tick.time - 300;
+      marketSnap.previousCandle.tick_volume = 100; // Volume is read from the last closed candle
 
       // 5. Generate Base Snapshots
       SSwingPoint swingHigh; swingHigh.id = 1; swingHigh.price = 1.1050; swingHigh.type = SWING_TYPE_HIGH; swingHigh.time = tick.time - 200; swingHigh.timeframe = PERIOD_M5;
@@ -106,36 +110,42 @@ public:
 
       structureEngine.RegisterSwing(swingHigh);
       structureEngine.RegisterSwing(swingLow);
-      structureEngine.ProcessStructure(*marketSnap);
-      const SStructureSnapshot *structSnap = structureEngine.GetSnapshot();
+      structureEngine.ProcessStructure(marketSnap);
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
 
-      liquidityEngine.ProcessLiquidity(*marketSnap, *structSnap);
-      const SLiquiditySnapshot *liqSnap = liquidityEngine.GetSnapshot();
+      liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
+      SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
 
-      zoneEngine.ProcessZones(*marketSnap, *structSnap, *liqSnap);
-      const SZoneSnapshot *zoneSnap = zoneEngine.GetSnapshot();
+      zoneEngine.ProcessZones(marketSnap, structSnap, liqSnap);
+      SZoneSnapshot zoneSnap = zoneEngine.GetSnapshot();
 
       // Build base Context with placeholder values
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, sessionEngine.GetSnapshot()[0], stateEngine.GetSnapshot()[0], volumeEngine.GetSnapshot()[0]);
-      const SMarketContext *baseContext = contextEngine.GetContext();
+      // Parts this phase does not cover
+      SOrderFlowSnapshot noOrderFlow; noOrderFlow.Reset();
+      SFeatureSnapshot noFeatures; noFeatures.Reset();
+      SDecisionSnapshot noDecisions; noDecisions.Reset();
+      SOrderBlockSnapshot noOrderBlocks; noOrderBlocks.Reset();
+      SFVGSnapshot noGaps; noGaps.Reset();
+
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionEngine.GetSnapshot(), stateEngine.GetSnapshot(), volumeEngine.GetSnapshot(), noOrderFlow, noFeatures, noDecisions, noOrderBlocks, noGaps);
+      SMarketContext baseContext = contextEngine.GetContext();
 
       // Update Session & State
-      sessionEngine.ProcessSession(*baseContext);
-      const SSessionSnapshot *sessionSnap = sessionEngine.GetSnapshot();
+      sessionEngine.ProcessSession(baseContext);
+      SSessionSnapshot sessionSnap = sessionEngine.GetSnapshot();
 
-      stateEngine.ProcessState(*baseContext);
-      const SMarketStateSnapshot *stateSnap = stateEngine.GetSnapshot();
+      stateEngine.ProcessState(baseContext);
+      SMarketStateSnapshot stateSnap = stateEngine.GetSnapshot();
 
       // 6. Update Volume state
-      volumeEngine.ProcessVolume(*baseContext);
-      const SVolumeSnapshot *volumeSnap = volumeEngine.GetSnapshot();
+      volumeEngine.ProcessVolume(baseContext);
+      SVolumeSnapshot volumeSnap = volumeEngine.GetSnapshot();
 
       // Rebuild context with updated Volume snapshot
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, *sessionSnap, *stateSnap, *volumeSnap);
-      const SMarketContext *updatedContext = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionSnap, stateSnap, volumeSnap, noOrderFlow, noFeatures, noDecisions, noOrderBlocks, noGaps);
+      SMarketContext updatedContext = contextEngine.GetContext();
 
-      bool success = (updatedContext != NULL && 
-                      updatedContext.volume.sequenceNumber > 0 && 
+      bool success = (updatedContext.volume.sequenceNumber > 0 && 
                       updatedContext.volume.currentTickVolume == 100);
 
       CLogger::Info("Phase9DemoTest", StringFormat("Volume Context Verified: SeqNum=%d, TickVol=%d, RollingAvg=%.2f, RVol=%.2f, Trend=%d", 

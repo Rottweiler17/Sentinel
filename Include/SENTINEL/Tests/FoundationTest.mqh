@@ -34,6 +34,12 @@
 #include "../Memory/RingBuffer.mqh"
 #include "../Memory/ObjectPool.mqh"
 
+/// @class CPoolTestItem
+/// @brief The pool creates its own objects, so it needs a class without constructor arguments.
+class CPoolTestItem : public CObject
+{
+};
+
 /// @class CFoundationTest
 /// @brief Integration compile verification harness testing all foundation components.
 class CFoundationTest
@@ -56,9 +62,10 @@ public:
       bool peekSuccess = ringBuffer.Back(backVal);
 
       // 3. ObjectPool Test
-      CObjectPool<CConfigParam> pool(10, 5);
-      CConfigParam *p = pool.Acquire();
-      bool releaseSuccess = pool.Release(p);
+      CObjectPool<CPoolTestItem> pool(10, 5);
+      CPoolTestItem *p = pool.Acquire();
+      bool releaseSuccess = (pool.ActiveCount() == 1 && pool.Release(p) && !pool.Release(p) &&
+                             pool.ActiveCount() == 0 && pool.AvailableCount() == 10 && pool.Capacity() == 10);
 
       // 4. ConfigEngine Test
       CConfigEngine config;

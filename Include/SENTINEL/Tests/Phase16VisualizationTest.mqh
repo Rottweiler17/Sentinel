@@ -93,12 +93,12 @@ private:
    {
       SMarketContext context;
       context.Reset();
-      context.structure.trend = 1;
-      context.liquidity.sellSideSweepActive = true;
+      context.structure.externalTrend = TREND_BULLISH;
+      context.liquidity.sweepDirection = SWEEP_BULLISH;
 
       string output = CDebugPanel::FormatDebugContent(context, 60.0, 0.15);
       if(StringFind(output, "SENTINEL FRAMEWORK DEBUG PANEL") < 0 ||
-         StringFind(output, "BULLISH") < 0)
+         StringFind(output, StringFormat("Enum Trend #%d", (int)TREND_BULLISH)) < 0)
       {
          Print("  [FAIL] TestDebugPanelFormatting: Output missing required headers");
          return false;

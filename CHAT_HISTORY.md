@@ -370,6 +370,17 @@ This log persistently records all user questions, technical discussions, archite
 
 ---
 
+### Old Phase Tests Repaired (Dec 30, 2026)
+- **Owner request**: Committed and pushed (`a68d210`), "proceed next".
+- **Live check**: Sentinel was loaded on AMD H1, so the activity alert was OFF there. It needs a gold chart on M5 or M15.
+- **Implemented**: Repaired the 18 test files that did not compile and added `Apps/SentinelTests/SentinelFrameworkTests.mq5`, which runs 19 old tests.
+- **Bug fixed**: `CObjectPool.Release` never found the object, and capacity was counted twice. Not used by the app.
+- **Tests performed** (isolated MT5): 45 of 45 targets compile. Framework 19 of 19 on a EURUSD chart and on a gold chart, structure 23 of 23, modules 64 of 64.
+- **Not performed**: Installing in the owner's MT5 (not needed, the app itself did not change), a live alert.
+- **Next recommended task**: Commit, move Sentinel to the gold chart, then review `validation` for merging into `main`.
+
+---
+
 ## Future Action Items & Developer Testing Protocol
 - **Official Developer Environment Established**: All future framework testing, snapshot validation, and empirical analysis on XAUUSD historical data will be performed through `Apps/SentinelDeveloper/SentinelDeveloper.mq5`.
 - Continue logging all user questions and feature requests in this file.

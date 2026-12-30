@@ -100,7 +100,7 @@ public:
       tick.volume   = 80;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
 
       // 5. Generate Base Snapshots
       SSwingPoint swingHigh; swingHigh.id = 1; swingHigh.price = 1.1050; swingHigh.type = SWING_TYPE_HIGH; swingHigh.time = tick.time - 200; swingHigh.timeframe = PERIOD_M5;
@@ -108,43 +108,48 @@ public:
 
       structureEngine.RegisterSwing(swingHigh);
       structureEngine.RegisterSwing(swingLow);
-      structureEngine.ProcessStructure(*marketSnap);
-      const SStructureSnapshot *structSnap = structureEngine.GetSnapshot();
+      structureEngine.ProcessStructure(marketSnap);
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
 
-      liquidityEngine.ProcessLiquidity(*marketSnap, *structSnap);
-      const SLiquiditySnapshot *liqSnap = liquidityEngine.GetSnapshot();
+      liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
+      SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
 
-      zoneEngine.ProcessZones(*marketSnap, *structSnap, *liqSnap);
-      const SZoneSnapshot *zoneSnap = zoneEngine.GetSnapshot();
+      zoneEngine.ProcessZones(marketSnap, structSnap, liqSnap);
+      SZoneSnapshot zoneSnap = zoneEngine.GetSnapshot();
 
       // Build base Context with placeholder values
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, 
-                                  sessionEngine.GetSnapshot()[0], 
-                                  stateEngine.GetSnapshot()[0], 
-                                  volumeEngine.GetSnapshot()[0], 
-                                  orderFlowEngine.GetSnapshot()[0]);
-      const SMarketContext *baseContext = contextEngine.GetContext();
+      // Parts this phase does not cover
+      SFeatureSnapshot noFeatures; noFeatures.Reset();
+      SDecisionSnapshot noDecisions; noDecisions.Reset();
+      SOrderBlockSnapshot noOrderBlocks; noOrderBlocks.Reset();
+      SFVGSnapshot noGaps; noGaps.Reset();
+
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, 
+                                  sessionEngine.GetSnapshot(), 
+                                  stateEngine.GetSnapshot(), 
+                                  volumeEngine.GetSnapshot(), 
+                                  orderFlowEngine.GetSnapshot(), noFeatures, noDecisions, noOrderBlocks, noGaps);
+      SMarketContext baseContext = contextEngine.GetContext();
 
       // Update Session & State & Volume
-      sessionEngine.ProcessSession(*baseContext);
-      const SSessionSnapshot *sessionSnap = sessionEngine.GetSnapshot();
+      sessionEngine.ProcessSession(baseContext);
+      SSessionSnapshot sessionSnap = sessionEngine.GetSnapshot();
 
-      stateEngine.ProcessState(*baseContext);
-      const SMarketStateSnapshot *stateSnap = stateEngine.GetSnapshot();
+      stateEngine.ProcessState(baseContext);
+      SMarketStateSnapshot stateSnap = stateEngine.GetSnapshot();
 
-      volumeEngine.ProcessVolume(*baseContext);
-      const SVolumeSnapshot *volumeSnap = volumeEngine.GetSnapshot();
+      volumeEngine.ProcessVolume(baseContext);
+      SVolumeSnapshot volumeSnap = volumeEngine.GetSnapshot();
 
       // 6. Update Order Flow calculations
-      orderFlowEngine.ProcessOrderFlow(*baseContext);
-      const SOrderFlowSnapshot *orderFlowSnap = orderFlowEngine.GetSnapshot();
+      orderFlowEngine.ProcessOrderFlow(baseContext);
+      SOrderFlowSnapshot orderFlowSnap = orderFlowEngine.GetSnapshot();
 
       // Rebuild context with updated Order Flow Snapshot
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap, *sessionSnap, *stateSnap, *volumeSnap, *orderFlowSnap);
-      const SMarketContext *updatedContext = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionSnap, stateSnap, volumeSnap, orderFlowSnap, noFeatures, noDecisions, noOrderBlocks, noGaps);
+      SMarketContext updatedContext = contextEngine.GetContext();
 
-      bool success = (updatedContext != NULL && 
-                      updatedContext.orderFlow.sequenceNumber > 0 && 
+      bool success = (updatedContext.orderFlow.sequenceNumber > 0 && 
                       updatedContext.orderFlow.buyingPressure > 0.0);
 
       CLogger::Info("Phase10DemoTest", StringFormat("OrderFlow Context Verified: SeqNum=%d, BuyPress=%.2f%%, SellPress=%.2f%%, Balance=%.2f, Init=%d, Abs=%d", 

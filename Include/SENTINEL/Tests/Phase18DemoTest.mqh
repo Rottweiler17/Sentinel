@@ -4,7 +4,7 @@
 //+------------------------------------------------------------------+
 #property strict
 
-#include "../../Apps/SentinelDeveloper/SentinelAppEngine.mqh"
+#include "../../../Apps/SentinelDeveloper/SentinelAppEngine.mqh"
 
 /// @class CPhase18DemoTest
 /// @brief Framework demonstration: Sentinel Developer Application lifecycle.
@@ -42,7 +42,7 @@ public:
       SSentinelAppPerformanceMetrics perf = appEngine.GetPerformanceMetrics();
       SVisualizationSnapshot visSnap = appEngine.GetVisualizationSnapshot();
 
-      string panelContent = CSentinelAppMenu::FormatDeveloperPanel(context, perf, visSnap);
+      string panelContent = CSentinelAppMenu::FormatDeveloperPanel(context, appEngine.GetActivity(), perf, visSnap);
       Print(panelContent);
 
       // 5. Demonstrate OnDeinit() Shutdown

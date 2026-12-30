@@ -110,63 +110,61 @@ public:
       tick.time_msc = 1001400;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
 
       // 5. Generate Base Snapshots
-      SStructureSnapshot structSnap = *structureEngine.GetSnapshot();
-      liquidityEngine.ProcessLiquidity(*marketSnap, structSnap);
-      const SLiquiditySnapshot *liqSnap = liquidityEngine.GetSnapshot();
-      zoneEngine.ProcessZones(*marketSnap, structSnap, *liqSnap);
-      const SZoneSnapshot *zoneSnap = zoneEngine.GetSnapshot();
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
+      liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
+      SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
+      zoneEngine.ProcessZones(marketSnap, structSnap, liqSnap);
+      SZoneSnapshot zoneSnap = zoneEngine.GetSnapshot();
 
       // Build base Context with placeholders
-      contextEngine.UpdateContext(*marketSnap, structSnap, *liqSnap, *zoneSnap, 
-                                  sessionEngine.GetSnapshot()[0], 
-                                  stateEngine.GetSnapshot()[0], 
-                                  volumeEngine.GetSnapshot()[0], 
-                                  orderFlowEngine.GetSnapshot()[0],
-                                  featureEngine.GetSnapshot()[0],
-                                  decisionEngine.GetSnapshot()[0],
-                                  obEngine.GetSnapshot()[0],
-                                  fvgEngine.GetSnapshot()[0]);
-      const SMarketContext *baseContext = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, 
+                                  sessionEngine.GetSnapshot(), 
+                                  stateEngine.GetSnapshot(), 
+                                  volumeEngine.GetSnapshot(), 
+                                  orderFlowEngine.GetSnapshot(),
+                                  featureEngine.GetSnapshot(),
+                                  decisionEngine.GetSnapshot(),
+                                  obEngine.GetSnapshot(),
+                                  fvgEngine.GetSnapshot());
+      SMarketContext baseContext = contextEngine.GetContext();
 
       // Update Session & State & Volume & OrderFlow
-      sessionEngine.ProcessSession(*baseContext);
-      const SSessionSnapshot *sessionSnap = sessionEngine.GetSnapshot();
+      sessionEngine.ProcessSession(baseContext);
+      SSessionSnapshot sessionSnap = sessionEngine.GetSnapshot();
 
-      stateEngine.ProcessState(*baseContext);
-      const SMarketStateSnapshot *stateSnap = stateEngine.GetSnapshot();
+      stateEngine.ProcessState(baseContext);
+      SMarketStateSnapshot stateSnap = stateEngine.GetSnapshot();
 
-      volumeEngine.ProcessVolume(*baseContext);
-      const SVolumeSnapshot *volumeSnap = volumeEngine.GetSnapshot();
+      volumeEngine.ProcessVolume(baseContext);
+      SVolumeSnapshot volumeSnap = volumeEngine.GetSnapshot();
 
-      orderFlowEngine.ProcessOrderFlow(*baseContext);
-      const SOrderFlowSnapshot *orderFlowSnap = orderFlowEngine.GetSnapshot();
+      orderFlowEngine.ProcessOrderFlow(baseContext);
+      SOrderFlowSnapshot orderFlowSnap = orderFlowEngine.GetSnapshot();
 
       // Re-create context for feature calculations
-      contextEngine.UpdateContext(*marketSnap, structSnap, *liqSnap, *zoneSnap, *sessionSnap, *stateSnap, *volumeSnap, *orderFlowSnap, featureEngine.GetSnapshot()[0], decisionEngine.GetSnapshot()[0], obEngine.GetSnapshot()[0], fvgEngine.GetSnapshot()[0]);
-      const SMarketContext *contextForFeatures = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionSnap, stateSnap, volumeSnap, orderFlowSnap, featureEngine.GetSnapshot(), decisionEngine.GetSnapshot(), obEngine.GetSnapshot(), fvgEngine.GetSnapshot());
+      SMarketContext contextForFeatures = contextEngine.GetContext();
 
       // Update features
-      featureEngine.ProcessFeatures(*contextForFeatures);
-      const SFeatureSnapshot *featuresSnap = featureEngine.GetSnapshot();
+      featureEngine.ProcessFeatures(contextForFeatures);
+      SFeatureSnapshot featuresSnap = featureEngine.GetSnapshot();
 
       // Rebuild context for FVG calculations
-      contextEngine.UpdateContext(*marketSnap, structSnap, *liqSnap, *zoneSnap, *sessionSnap, *stateSnap, *volumeSnap, *orderFlowSnap, *featuresSnap, decisionEngine.GetSnapshot()[0], obEngine.GetSnapshot()[0], fvgEngine.GetSnapshot()[0]);
-      const SMarketContext *contextForFVG = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionSnap, stateSnap, volumeSnap, orderFlowSnap, featuresSnap, decisionEngine.GetSnapshot(), obEngine.GetSnapshot(), fvgEngine.GetSnapshot());
+      SMarketContext contextForFVG = contextEngine.GetContext();
 
       // 6. Update FVGs
-      fvgEngine.ProcessFVGs(*contextForFVG);
-      const SFVGSnapshot *fvgSnap = fvgEngine.GetSnapshot();
+      fvgEngine.ProcessFVGs(contextForFVG);
+      SFVGSnapshot fvgSnap = fvgEngine.GetSnapshot();
 
       // Rebuild context with updated FVGs Snapshot
-      contextEngine.UpdateContext(*marketSnap, structSnap, *liqSnap, *zoneSnap, *sessionSnap, *stateSnap, *volumeSnap, *orderFlowSnap, *featuresSnap, decisionEngine.GetSnapshot()[0], obEngine.GetSnapshot()[0], *fvgSnap);
-      const SMarketContext *updatedContext = contextEngine.GetContext();
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, sessionSnap, stateSnap, volumeSnap, orderFlowSnap, featuresSnap, decisionEngine.GetSnapshot(), obEngine.GetSnapshot(), fvgSnap);
+      SMarketContext updatedContext = contextEngine.GetContext();
 
-      bool success = (updatedContext != NULL && 
-                      updatedContext.fairValueGaps.sequenceNumber > 0 && 
-                      updatedContext.fairValueGaps.activeGapsCount >= 0);
+      bool success = (updatedContext.fairValueGaps.sequenceNumber > 0);
 
       CLogger::Info("Phase14DemoTest", StringFormat("FVGs Context Verified: SeqNum=%d, ActiveFVGs=%d", 
                                                     updatedContext.fairValueGaps.sequenceNumber, 

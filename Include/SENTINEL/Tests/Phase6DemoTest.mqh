@@ -86,7 +86,7 @@ public:
       tick.time_msc = 1000900;
 
       dataEngine.OnTick(tick);
-      const SMarketDataSnapshot *marketSnap = dataEngine.GetSnapshot();
+      SMarketDataSnapshot marketSnap = dataEngine.GetSnapshot();
 
       // 5. Register Swings & Generate Structure, Liquidity & Zone Snapshots
       SSwingPoint swingHigh; swingHigh.id = 1; swingHigh.price = 1.1050; swingHigh.type = SWING_TYPE_HIGH; swingHigh.time = tick.time - 200; swingHigh.timeframe = PERIOD_M5;
@@ -94,21 +94,31 @@ public:
 
       structureEngine.RegisterSwing(swingHigh);
       structureEngine.RegisterSwing(swingLow);
-      structureEngine.ProcessStructure(*marketSnap);
-      const SStructureSnapshot *structSnap = structureEngine.GetSnapshot();
+      structureEngine.ProcessStructure(marketSnap);
+      SStructureSnapshot structSnap = structureEngine.GetSnapshot();
 
-      liquidityEngine.ProcessLiquidity(*marketSnap, *structSnap);
-      const SLiquiditySnapshot *liqSnap = liquidityEngine.GetSnapshot();
+      liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
+      SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
 
-      zoneEngine.ProcessZones(*marketSnap, *structSnap, *liqSnap);
-      const SZoneSnapshot *zoneSnap = zoneEngine.GetSnapshot();
+      zoneEngine.ProcessZones(marketSnap, structSnap, liqSnap);
+      SZoneSnapshot zoneSnap = zoneEngine.GetSnapshot();
 
       // 6. Update Unified Market Context
-      contextEngine.UpdateContext(*marketSnap, *structSnap, *liqSnap, *zoneSnap);
+      // Parts this phase does not cover
+      SSessionSnapshot noSession; noSession.Reset();
+      SMarketStateSnapshot noState; noState.Reset();
+      SVolumeSnapshot noVolume; noVolume.Reset();
+      SOrderFlowSnapshot noOrderFlow; noOrderFlow.Reset();
+      SFeatureSnapshot noFeatures; noFeatures.Reset();
+      SDecisionSnapshot noDecisions; noDecisions.Reset();
+      SOrderBlockSnapshot noOrderBlocks; noOrderBlocks.Reset();
+      SFVGSnapshot noGaps; noGaps.Reset();
+
+      contextEngine.UpdateContext(marketSnap, structSnap, liqSnap, zoneSnap, noSession, noState, noVolume, noOrderFlow, noFeatures, noDecisions, noOrderBlocks, noGaps);
 
       // 7. Verify SMarketContext
-      const SMarketContext *context = contextEngine.GetContext();
-      bool contextValid = (context != NULL && context.sequenceNumber > 0 && context.marketData.bid == 1.1000);
+      SMarketContext context = contextEngine.GetContext();
+      bool contextValid = (context.sequenceNumber > 0 && context.marketData.bid == 1.1000);
 
       CLogger::Info("Phase6DemoTest", StringFormat("MarketContext Verified: SeqNum=%d, Bid=%.5f, ActiveZones=%d, LiquidityScore=%.2f", 
                                                     context.sequenceNumber, context.marketData.bid, context.zones.activeZonesCount, context.liquidity.liquidityQualityScore));
@@ -122,7 +132,7 @@ public:
       CLogger::Flush();
       CLogger::Shutdown();
 
-      bool success = (contextValid && listener.ContextCreatedEvents() >= 0);
+      bool success = (contextValid && listener.ContextCreatedEvents() > 0);
       PrintFormat("=== Phase 6 Unified Context Demonstration Result: %s ===", success ? "PASSED" : "FAILED");
       return success;
    }
