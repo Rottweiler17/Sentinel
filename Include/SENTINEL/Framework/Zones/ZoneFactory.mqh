@@ -28,7 +28,6 @@ public:
       zone.CalculateMidPrice();
       zone.creationTime   = createTime;
       zone.strength       = 50.0;
-      zone.confidence     = 80.0;
       zone.touchCount     = 0;
       zone.retestCount    = 0;
       zone.mergeCount     = 0;

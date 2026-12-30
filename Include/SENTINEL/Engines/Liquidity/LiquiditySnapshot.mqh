@@ -29,8 +29,6 @@ struct SLiquiditySnapshot
    double               sweepStrength;    ///< Sweep impact strength (0.0 to 100.0)
 
    // Confidence & Source Tracking for Decision Engine
-   double               overallConfidence;///< Confidence score (0.0 to 100.0%)
-   string               confidenceSource; ///< Source description (e.g., "Equal Highs + External Swing")
 
    // Counts & Telemetry
    int                  activePoolsCount;
@@ -52,8 +50,6 @@ struct SLiquiditySnapshot
       ZeroMemory(latestSweep);
       sweepDirection        = SWEEP_NONE;
       sweepStrength         = 0.0;
-      overallConfidence     = 0.0;
-      confidenceSource      = "";
       activePoolsCount      = 0;
       sweptPoolsCount       = 0;
       liquidityQualityScore = 0.0;

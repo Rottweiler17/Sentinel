@@ -29,8 +29,6 @@ public:
       outPool.upperBound          = swingHigh.price * 1.0005;
       outPool.lowerBound          = swingHigh.price;
       outPool.touchCount          = 1;
-      outPool.estimatedVolume     = 500.0;
-      outPool.confidenceScore     = 85.0;
       outPool.sourceDescription   = "Swing High BSL";
       outPool.nearestOrderBlockId = 0;
       outPool.nearestFVGId        = 0;

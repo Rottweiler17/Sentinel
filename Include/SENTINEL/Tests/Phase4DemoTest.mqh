@@ -104,12 +104,12 @@ public:
       // 6. Process Liquidity Engine Pipeline
       liquidityEngine.ProcessLiquidity(marketSnap, structSnap);
 
-      // 7. Verify SLiquiditySnapshot Confidence & Lifecycle State
+      // 7. Verify SLiquiditySnapshot Levels & Lifecycle State
       SLiquiditySnapshot liqSnap = liquidityEngine.GetSnapshot();
       bool snapshotValid = (liqSnap.sequenceNumber > 0);
 
-      CLogger::Info("Phase4DemoTest", StringFormat("LiquiditySnapshot Verified: ActivePools=%d, Confidence=%.1f%%, Source=%s", 
-                                                    liqSnap.activePoolsCount, liqSnap.overallConfidence, liqSnap.confidenceSource));
+      CLogger::Info("Phase4DemoTest", StringFormat("LiquiditySnapshot Verified: ActivePools=%d, Source=%s", 
+                                                    liqSnap.activePoolsCount, liqSnap.nearestBSL.sourceDescription));
 
       // 8. Cleanup
       liquidityEngine.Shutdown();
@@ -118,7 +118,7 @@ public:
       CLogger::Flush();
       CLogger::Shutdown();
 
-      bool success = (snapshotValid && liqSnap.overallConfidence > 0.0);
+      bool success = (snapshotValid && liqSnap.activePoolsCount > 0);
       PrintFormat("=== Phase 4 Institutional Liquidity Demonstration Result: %s ===", success ? "PASSED" : "FAILED");
       return success;
    }

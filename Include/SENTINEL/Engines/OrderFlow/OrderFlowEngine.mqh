@@ -103,7 +103,6 @@ public:
       m_currentSnapshot.absorptionEstimate = abs;
       m_currentSnapshot.aggressionEstimate = aggression;
       m_currentSnapshot.volumeConfirmation = (partScore > 50.0);
-      m_currentSnapshot.confidence         = 75.0; // Fixed confidence baseline for approximation
       m_currentSnapshot.timestamp          = context.timestamp;
 
       m_cache.AddSnapshot(m_currentSnapshot);

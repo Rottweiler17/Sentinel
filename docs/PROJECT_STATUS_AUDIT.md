@@ -251,12 +251,13 @@ ICT rules differ between teachers. These are common choices made for this projec
 | ICT counted zones of the opposite direction | Only those that match the trend |
 | ICT overlap session counted as closed | Counts as London and New York |
 | ICT "decision score" repeated the confluence | Replaced by: price is on the discount side of a rising range, or the premium side of a falling one |
+| Fixed confidence in Features, Liquidity, Order Flow and Zones | Feature and decision confidence now means the share of modules that delivered data. The others are removed. The app uses none of them |
 | Event queue delivered only the newest event | Delivers all, oldest first (unused by the app) |
 
 - **Found by the real timings:** 17.3 of 17.5 ms per tick went into redrawing 87 objects that had not moved. Only changed objects are sent now: 0.75 ms. One measurement each, offline chart, all layers on.
 - **Volatility limits:** HIGH from 1.5 and LOW up to 0.5 were already in the settings. On gold from July 2021 on, that marks 10.9% and 7.9% of M5 candles, 10.1% and 3.0% on M15.
 - **The checklist is a description.** None of the 54 direction ideas tested so far passed, so "7 of 8 present" says nothing about where price goes.
-- **Tests:** 45 of 45 targets compile, structure 23 of 23, modules 78 of 78 (59 to 72 are new), framework 19 of 19. App checked on M5 and H1: levels equal MT5's, click, key `E`, and removal.
+- **Tests:** 45 of 45 targets compile, structure 23 of 23, modules 79 of 79 (14f and 59 to 72 are new), framework 19 of 19. App checked on M5 and H1: levels equal MT5's, click, key `E`, and removal.
 
 ### Reload gives the same result as running on (2026-12-30)
 
@@ -281,7 +282,6 @@ What is left comes from levels older than 3,000 candles. Start-up took 47 ms at 
 - **Order Flow** is an estimate from the trend and volume spikes. MT5 candles do not separate buying from selling, so it adds no independent information.
 - **Volume profile** (POC, VAH, VAL) is not built.
 - **Session hours** assume broker time GMT+2, or GMT+3 in the US summer.
-- **Feature confidence** values in `FeatureExtractor.mqh` are still fixed numbers. The app does not use them.
 - **After a reload**, liquidity levels older than 3,000 candles are missing (see below).
 
 ### Structure rules now implemented

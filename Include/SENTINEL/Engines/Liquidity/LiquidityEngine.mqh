@@ -269,18 +269,6 @@ private:
       m_cache.FindNearestBSL(marketSnap.bid, m_currentSnapshot.nearestBSL);
       m_cache.FindNearestSSL(marketSnap.bid, m_currentSnapshot.nearestSSL);
 
-      // Populate confidence metrics for Decision Engine
-      if(m_currentSnapshot.nearestBSL.type != LIQUIDITY_TYPE_NONE)
-      {
-         m_currentSnapshot.overallConfidence = m_currentSnapshot.nearestBSL.confidenceScore;
-         m_currentSnapshot.confidenceSource  = m_currentSnapshot.nearestBSL.sourceDescription;
-      }
-      else
-      {
-         m_currentSnapshot.overallConfidence = 80.0;
-         m_currentSnapshot.confidenceSource  = "Price Structure Base";
-      }
-
       m_cache.GetLatestOfType(LIQUIDITY_TYPE_EQUAL_HIGHS, m_currentSnapshot.latestEQH);
       m_cache.GetLatestOfType(LIQUIDITY_TYPE_EQUAL_LOWS, m_currentSnapshot.latestEQL);
 

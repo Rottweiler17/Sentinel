@@ -31,7 +31,6 @@ struct SFeatureSnapshot
    SStandardFeature  marketStateScore;
 
    double            overallConfidence;
-   double            reliability;
    double            dataCompleteness;
    datetime          timestamp;
 
@@ -42,7 +41,6 @@ struct SFeatureSnapshot
       parentId          = 0;
       sequenceNumber    = 0;
       overallConfidence = 0.0;
-      reliability       = 0.0;
       dataCompleteness  = 0.0;
       timestamp         = 0;
 

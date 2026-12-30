@@ -71,8 +71,6 @@ struct SLiquidityPool
    double                   upperBound;
    double                   lowerBound;
    int                      touchCount;
-   double                   estimatedVolume;
-   double                   confidenceScore;    ///< Confidence score 0.0 to 100.0%
    string                   sourceDescription;  ///< E.g., "Equal Highs + External Swing + High Volume"
 
    // Zone Linkage Placeholders for Future Engines
@@ -100,8 +98,6 @@ struct SLiquidityPool
       upperBound = 0.0;
       lowerBound = 0.0;
       touchCount = 0;
-      estimatedVolume = 0.0;
-      confidenceScore = 0.0;
       sourceDescription = "";
       nearestOrderBlockId = 0;
       nearestFVGId = 0;

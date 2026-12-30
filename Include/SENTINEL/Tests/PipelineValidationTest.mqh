@@ -256,6 +256,24 @@ private:
       for(int i = 0; i < 6; i++)
          sessions += DoubleToString(CFeatureExtractor::SessionActivity(order[i]), 0) + " ";
       Check("14e Sessions rank by activity, not by list position", sessions, "25 30 40 50 55 100 ");
+
+      static SMarketContext source;
+      source.Reset();
+      string shares = "";
+      CFeatureConfiguration settings;
+      SFeatureSnapshot extracted;
+      for(int i = 0; i < 3; i++)
+      {
+         if(i >= 1) source.structure.externalTrend = TREND_NEUTRAL;
+         if(i == 2)
+         {
+            source.liquidity.timestamp = 1; source.zones.timestamp = 1; source.session.timestamp = 1;
+            source.volume.timestamp = 1;    source.orderFlow.timestamp = 1; source.state.timestamp = 1;
+         }
+         CFeatureExtractor::Extract(source, extracted, settings);
+         shares += StringFormat("%.0f/%.0f/%.0f ", extracted.trendStrength.confidence, extracted.overallConfidence, CConfidenceEngine::CalculateConfidence(extracted));
+      }
+      Check("14f Confidence is the share of modules that delivered data", shares, "0/0/0 100/14/20 100/100/100 ");
    }
 
    /// @brief Runs one market through Feature and Decision. Liquidity is 90 to show that it is not counted.
@@ -264,6 +282,7 @@ private:
       SMarketContext c;
       c.Reset();
       MakeMarket(c.marketData, 0, 101.0, 99.0, 100.0, 100);
+      c.structure.externalTrend = (strength > 0.0) ? TREND_BULLISH : TREND_NEUTRAL;
       c.structure.trendStrength = strength;
       c.liquidity.liquidityQualityScore = 90.0;
       c.volume.relativeVolume = volume;

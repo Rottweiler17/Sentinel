@@ -29,8 +29,6 @@ public:
       outPool.upperBound          = swingLow.price;
       outPool.lowerBound          = swingLow.price * 0.9995;
       outPool.touchCount          = 1;
-      outPool.estimatedVolume     = 500.0;
-      outPool.confidenceScore     = 85.0;
       outPool.sourceDescription   = "Swing Low SSL";
       outPool.nearestOrderBlockId = 0;
       outPool.nearestFVGId        = 0;

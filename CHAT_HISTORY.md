@@ -401,6 +401,8 @@ This log persistently records all user questions, technical discussions, archite
 - **Result**: 22 simulated reloads, 12,687 candles. Order blocks differ on 0 (before 416), liquidity score on 226 (before 3,106).
 - **Tests performed** (isolated MT5): 45 of 45 targets compile. Structure 23 of 23, modules 78 of 78, framework 19 of 19 on EURUSD and on gold. App checked on M5 and H1.
 - **Not performed**: Installing in the owner's MT5, a live alert.
+- **Committed**: `81b2678`.
+- **Then**: Removed the last invented numbers (fixed confidence and volume in Liquidity, Order Flow, Zones and Features). Decision confidence is now the share of modules that delivered data. Tests: modules 79 of 79, the rest unchanged.
 - **Next recommended task**: Install this version, then watch it on XAUUSD M5. New ICT concepts or a volume profile would be new features and need the owner's choice.
 
 ---

@@ -42,8 +42,6 @@ public:
          outPool.upperBound          = outPool.priceLevel + (m_tolerancePips * pointVal * 10.0);
          outPool.lowerBound          = outPool.priceLevel - (m_tolerancePips * pointVal * 10.0);
          outPool.touchCount          = 2;
-         outPool.estimatedVolume     = 1000.0;
-         outPool.confidenceScore     = 90.0;
          outPool.sourceDescription   = "Equal Lows + External Swing";
          outPool.nearestOrderBlockId = 0;
          outPool.nearestFVGId        = 0;
