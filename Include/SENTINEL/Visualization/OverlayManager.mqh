@@ -158,12 +158,49 @@ public:
          }
       }
 
-      // 5. Session Layer
+      // 5. Dealing Range Layer (premium, discount, equilibrium, OTE)
+      if(layerManager.IsLayerVisible(LAYER_DEALING_RANGE) && context.dealingRange.isActive)
+         DrawDealingRange(context.dealingRange, now, palette, pool);
+
+      // 6. Session Layer
       if(layerManager.IsLayerVisible(LAYER_SESSIONS))
       {
          int objIdx = pool.AcquireObject(LAYER_SESSIONS, OBJ_VLINE, "SessionStart");
          if(objIdx >= 0)
             pool.SetObjectDetails(objIdx, now - 7200, 0.0, 0, 0.0, palette.textSecondary, 1, "Session Boundary");
       }
+   }
+
+private:
+   static void DrawDealingRange(const SDealingRange &range, datetime now, const SColorPalette &palette, CObjectPoolRenderer &pool)
+   {
+      double middle = range.Equilibrium();
+      DrawBox(range.startTime, now, range.high, middle, palette.bearish, 1, "Premium", pool);
+      DrawBox(range.startTime, now, middle, range.low, palette.bullish, 1, "Discount", pool);
+      DrawBox(range.startTime, now, range.OTEUpper(), range.OTELower(), palette.accent, 2, "OTE", pool);
+
+      // One label per level, so they stay apart
+      DrawLabel(now, range.high, "Premium", palette.bearish, pool);
+      DrawLabel(now, range.low, "Discount", palette.bullish, pool);
+      DrawLabel(now, (range.OTEUpper() + range.OTELower()) / 2.0, "OTE", palette.accent, pool);
+
+      int line = pool.AcquireObject(LAYER_DEALING_RANGE, OBJ_TREND, "EquilibriumLine");
+      if(line >= 0)
+         pool.SetObjectDetails(line, range.startTime, middle, now, middle, palette.textPrimary, 1, "", STYLE_DASH);
+      DrawLabel(now, middle, "Equilibrium", palette.textPrimary, pool);
+   }
+
+   static void DrawBox(datetime from, datetime to, double upper, double lower, color boxColor, int width, string name, CObjectPoolRenderer &pool)
+   {
+      int box = pool.AcquireObject(LAYER_DEALING_RANGE, OBJ_RECTANGLE, name);
+      if(box >= 0)
+         pool.SetObjectDetails(box, from, upper, to, lower, boxColor, width, name);
+   }
+
+   static void DrawLabel(datetime time, double price, string text, color textColor, CObjectPoolRenderer &pool)
+   {
+      int label = pool.AcquireObject(LAYER_DEALING_RANGE, OBJ_TEXT, text + "Label");
+      if(label >= 0)
+         pool.SetObjectDetails(label, time, price, 0, 0.0, textColor, 1, " " + text);
    }
 };

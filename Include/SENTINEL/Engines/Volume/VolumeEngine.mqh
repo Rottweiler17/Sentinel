@@ -82,13 +82,14 @@ public:
       // 1. Collect current volume details
       SBarData candle = context.marketData.previousCandle;
       if(candle.time <= m_lastCandleTime) return; // Each closed candle counts once
+
+      // Compare with the candles before this one, so a spike does not dilute its own average
+      if(!LoadWindowFromHistory(context.marketData, candle.time)) return; // Not ready: the same candle is retried on the next tick
       m_lastCandleTime = candle.time;
 
       m_collector.Collect(context);
       double curVolume = m_collector.CurrentRealVolume();
 
-      // Compare with the candles before this one, so a spike does not dilute its own average
-      LoadWindowFromHistory(context.marketData, candle.time);
       double avgVol = m_stats.RollingAverage();
       m_stats.Update(curVolume, candle.time, (int)context.session.currentSession);
 
@@ -132,22 +133,30 @@ public:
    bool GetSnapshot(SVolumeSnapshot &snapshot) const { snapshot = m_currentSnapshot; return true; }
    SVolumeSnapshot GetSnapshot() const { return m_currentSnapshot; }
 
+   /// @brief Newest closed candle already counted.
+   datetime LastCandleTime() const { return m_lastCandleTime; }
+
 private:
    /// @brief Rebuilds the average from chart history, so a reload or missed candles give the same value.
    /// @note Without a symbol or enough history the window simply grows candle by candle.
-   void LoadWindowFromHistory(const SMarketDataSnapshot &marketData, datetime candleTime)
+   /// @return false while the terminal is still loading the history.
+   bool LoadWindowFromHistory(const SMarketDataSnapshot &marketData, datetime candleTime)
    {
-      if(marketData.symbol == "") return;
+      if(marketData.symbol == "") return true;
+
       int shift = iBarShift(marketData.symbol, marketData.timeframe, candleTime, true);
-      if(shift < 0) return;
+      if(shift < 0) return false;
 
       MqlRates rates[];
       ArraySetAsSeries(rates, false);
       int copied = CopyRates(marketData.symbol, marketData.timeframe, shift + 1, m_stats.Period(), rates);
-      if(copied <= 0) return;
+      if(copied <= 0) return false;
+      if(copied < m_stats.Period() && !SeriesInfoInteger(marketData.symbol, marketData.timeframe, SERIES_SYNCHRONIZED))
+         return false; // A partial load would give a wrong average
 
       m_stats.ClearWindow();
       for(int i = 0; i < copied; i++)
          m_stats.AddToWindow((double)rates[i].tick_volume);
+      return true;
    }
 };

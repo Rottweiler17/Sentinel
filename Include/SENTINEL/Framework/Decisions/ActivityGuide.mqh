@@ -81,6 +81,8 @@ public:
 
       m_context = context;
       m_volume.ProcessVolume(m_context);
+      if(m_volume.LastCandleTime() != candleTime)
+         return; // Volume history is still loading; retried on the next tick
       m_context.volume = m_volume.GetSnapshot();
       m_orderFlow.ProcessOrderFlow(m_context);
       m_context.orderFlow = m_orderFlow.GetSnapshot();
@@ -106,6 +108,12 @@ public:
       if(recommendation == RECOMMEND_UNFAVORABLE)
          return ACTIVITY_QUIET;
       return ACTIVITY_NORMAL;
+   }
+
+   /// @brief The guide passed its tests on these timeframes only. It failed on H1.
+   static bool IsSupportedTimeframe(ENUM_TIMEFRAMES timeframe)
+   {
+      return timeframe == PERIOD_M5 || timeframe == PERIOD_M15;
    }
 
    static string LevelName(ENUM_ACTIVITY_LEVEL level)

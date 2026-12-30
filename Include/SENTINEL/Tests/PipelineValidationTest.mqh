@@ -12,6 +12,7 @@
 #include "../Engines/Confluence/ConfluenceEngine.mqh"
 #include "../Engines/FVG/FVGEngine.mqh"
 #include "../Engines/OrderBlock/OrderBlockEngine.mqh"
+#include "../Engines/DealingRange/DealingRangeEngine.mqh"
 #include "../Framework/Zones/ZoneEngine.mqh"
 #include "../Framework/Features/FeatureEngine.mqh"
 #include "../Framework/Decisions/DecisionEngine.mqh"
@@ -29,7 +30,7 @@ public:
 };
 
 /// @class CPipelineValidationTest
-/// @brief Tests seven modules and the Liquidity, FVG and Order Block engines on hand-made candles. The Data tests use the current chart's own history.
+/// @brief Tests seven modules and the Liquidity, FVG, Order Block and Dealing Range engines on hand-made candles. The Data tests use the current chart's own history.
 class CPipelineValidationTest
 {
 private:
@@ -594,7 +595,85 @@ private:
       guide.Update(c);
       Check("44 A range on low volume outside all sessions is quiet", ActivityText(guide), "QUIET 10.0 = 0/15/0/25");
       Check("45 The guide leaves the shared context alone", StringFormat("%.1f %.1f %.1f", c.volume.relativeVolume, c.orderFlow.buyingPressure, c.decisions.overallScore), "1.0 0.0 0.0");
+
+      MakeMarket(c.marketData, 22, 101.0, 99.0, 100.0, 60);
+      c.marketData.symbol = "NO_SUCH_SYMBOL"; // Stands for history that is not loaded yet
+      guide.Update(c);
+      string before = ActivityText(guide);
+      c.marketData.symbol = "";
+      guide.Update(c);
+      Check("47 A candle is retried when its history was not ready", before + " then " + ActivityText(guide), "QUIET 10.0 = 0/15/0/25 then QUIET 14.0 = 0/31/0/25");
       delete guide;
+
+      ENUM_TIMEFRAMES frames[] = {PERIOD_M1, PERIOD_M5, PERIOD_M15, PERIOD_M30, PERIOD_H1, PERIOD_H4, PERIOD_D1};
+      string supported = "";
+      for(int i = 0; i < ArraySize(frames); i++)
+         if(CActivityGuide::IsSupportedTimeframe(frames[i])) supported += StringSubstr(EnumToString(frames[i]), 7) + " ";
+      Check("46 Only the timeframes that passed are supported", supported, "M5 M15 ");
+   }
+
+   /// @brief Candle `index` for a rising move, or its mirror image around 100.
+   static void RangeCandle(CDealingRangeEngine &engine, SMarketContext &c, int index, bool mirror, double high, double low, double close)
+   {
+      if(mirror) MakeMarket(c.marketData, index, 200.0 - low, 200.0 - high, 200.0 - close, 100);
+      else       MakeMarket(c.marketData, index, high, low, close, 100);
+      c.structure.barsProcessed = index + 1;
+      if(index == 4) // This candle closes through the swing at 110
+      {
+         c.structure.latestCHOCH.type             = mirror ? BREAK_CHOCH_BEARISH : BREAK_CHOCH_BULLISH;
+         c.structure.latestCHOCH.time             = c.marketData.previousCandle.time;
+         c.structure.latestCHOCH.brokenSwingPrice = mirror ? 90.0 : 110.0;
+      }
+      engine.ProcessDealingRange(c);
+   }
+
+   static void MakeRange(CDealingRangeEngine &engine, SMarketContext &c, bool mirror)
+   {
+      c.Reset();
+      RangeCandle(engine, c, 0, mirror, 105.0,  95.0, 104.0); // Lower than the start, but before the swing
+      RangeCandle(engine, c, 1, mirror, 110.0, 103.0, 106.0); // The swing
+      RangeCandle(engine, c, 2, mirror, 107.0, 100.0, 102.0); // The start
+      RangeCandle(engine, c, 3, mirror, 108.0, 101.0, 107.0);
+      RangeCandle(engine, c, 4, mirror, 115.0, 106.0, 114.0); // The break
+   }
+
+   static string RangeText(CDealingRangeEngine &engine)
+   {
+      SDealingRange r = engine.GetRange();
+      if(!r.isActive) return "none";
+      return StringFormat("%s %.1f-%.1f, middle %.1f, OTE %.2f-%.2f, start %d", (r.direction == TREND_BULLISH ? "up" : "down"), r.low, r.high,
+                          r.Equilibrium(), r.OTELower(), r.OTEUpper(), (int)((r.startTime - 1700006400) / 300));
+   }
+
+   static void TestDealingRange()
+   {
+      static SMarketContext c;
+      CDealingRangeEngine *engine = new CDealingRangeEngine();
+      MakeRange(engine, c, false);
+      Check("48 A break sets the range from its turning point", RangeText(engine), "up 100.0-115.0, middle 107.5, OTE 103.15-105.73, start 2");
+
+      RangeCandle(engine, c, 5, false, 120.0, 113.0, 119.0);
+      Check("49 A new high stretches the range", RangeText(engine), "up 100.0-120.0, middle 110.0, OTE 104.20-107.64, start 2");
+
+      SDealingRange r = engine.GetRange();
+      double prices[] = {99.0, 100.0, 105.0, 110.0, 115.0, 120.0, 121.0};
+      string areas = "";
+      for(int i = 0; i < ArraySize(prices); i++)
+         areas += StringFormat("%.0f:%d:%.0f%s ", prices[i], (int)r.AreaOf(prices[i]), r.PositionPercent(prices[i]), (r.IsInOTE(prices[i]) ? "*" : ""));
+      Check("50 Discount is the lower half, premium the upper", areas, "99:1:-5 100:2:0 105:2:25* 110:3:50 115:4:75 120:4:100 121:5:105 ");
+
+      RangeCandle(engine, c, 6, false, 118.0, 98.0, 101.0);
+      Check("51 A wick through the start keeps the range", RangeText(engine), "up 100.0-120.0, middle 110.0, OTE 104.20-107.64, start 2");
+      RangeCandle(engine, c, 7, false, 102.0, 97.0, 99.0);
+      string closed = RangeText(engine);
+      RangeCandle(engine, c, 8, false, 106.0, 99.0, 105.0);
+      Check("52 A close through the start ends it for good", closed + ", then " + RangeText(engine), "none, then none");
+      delete engine;
+
+      engine = new CDealingRangeEngine();
+      MakeRange(engine, c, true);
+      Check("53 A falling break mirrors a rising one", RangeText(engine), "down 85.0-100.0, middle 92.5, OTE 94.27-96.85, start 2");
+      delete engine;
    }
 
    /// @brief Uses the current chart. Skipped, not passed, when it has no history or price.
@@ -661,6 +740,7 @@ public:
       TestFVG();
       TestOrderBlocks();
       TestActivityGuide();
+      TestDealingRange();
       TestDataOnChart();
       Line(StringFormat("=== %d passed, %d failed ===", s_passed, s_failed));
 

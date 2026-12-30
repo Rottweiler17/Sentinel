@@ -52,19 +52,28 @@ public:
       panel += StringFormat(" %s OrderBlocks ('O')  %s FVG ('F')\n",
                             (visSnap.layerActive[LAYER_ORDER_BLOCKS] ? "[X]" : "[ ]"),
                             (visSnap.layerActive[LAYER_FVG] ? "[X]" : "[ ]"));
+      panel += StringFormat(" %s Dealing Range ('D')\n", (visSnap.layerActive[LAYER_DEALING_RANGE] ? "[X]" : "[ ]"));
       panel += "------------------------------------------------------\n";
       panel += " MARKET ACTIVITY GUIDE (last closed candle):\n";
-      panel += StringFormat(" Activity:         %s", CActivityGuide::LevelName(activity.level));
-      if(activity.level != ACTIVITY_UNKNOWN)
+      if(!CActivityGuide::IsSupportedTimeframe((ENUM_TIMEFRAMES)_Period))
       {
-         panel += StringFormat(" (score %.0f of 100)\n", activity.score);
-         panel += StringFormat(" Trend %.0f | Volume %.0f | Order flow %.0f | Session %.0f", activity.trendScore, activity.volumeScore, activity.orderFlowScore, activity.sessionScore);
+         panel += " Activity:         DO NOT USE ON THIS TIMEFRAME\n";
+         panel += " Switch the chart to M5 or M15.\n";
       }
-      panel += "\n Shows how much price may move, NOT which way.\n";
-      if(StringFind(_Symbol, "XAU") < 0)
-         panel += " Only measured on gold, not on this symbol.\n";
-      else if(_Period != PERIOD_M5 && _Period != PERIOD_M15)
-         panel += " Most reliable on M5 and M15.\n";
+      else
+      {
+         panel += StringFormat(" Activity:         %s", CActivityGuide::LevelName(activity.level));
+         if(activity.level != ACTIVITY_UNKNOWN)
+         {
+            panel += StringFormat(" (score %.0f of 100)\n", activity.score);
+            panel += StringFormat(" Trend %.0f | Volume %.0f | Order flow %.0f | Session %.0f", activity.trendScore, activity.volumeScore, activity.orderFlowScore, activity.sessionScore);
+         }
+         panel += "\n Shows how much price may move, NOT which way.\n";
+         if(StringFind(_Symbol, "XAU") < 0)
+            panel += " Only measured on gold, not on this symbol.\n";
+      }
+      panel += "------------------------------------------------------\n";
+      panel += FormatDealingRange(context.dealingRange, context.marketData.bid);
       panel += "------------------------------------------------------\n";
       panel += " STRUCTURE ENGINE ANALYTICS (SPRINT 1):\n";
       panel += StringFormat(" Structure Trend:  %-10s | Closed bars analysed: %d\n", trendStr, context.structure.barsProcessed);
@@ -81,5 +90,30 @@ public:
       panel += StringFormat(" Chart Objects:    %d active / %d pool size\n", visSnap.totalActiveObjects, visSnap.poolSize);
       panel += "======================================================\n";
       return panel;
+   }
+
+   static string FormatDealingRange(const SDealingRange &range, double price)
+   {
+      string text = " DEALING RANGE (latest structure break):\n";
+      if(!range.isActive)
+         return text + " None. Waiting for the next break.\n";
+
+      text += StringFormat(" Range (%s):       %.2f - %.2f | Middle: %.2f\n", (range.direction == TREND_BULLISH ? "up" : "down"), range.low, range.high, range.Equilibrium());
+      text += StringFormat(" Price now:        %.0f%% of the range, %s\n", range.PositionPercent(price), AreaName(range.AreaOf(price)));
+      text += StringFormat(" OTE zone:         %.2f - %.2f | Price is %s\n", range.OTELower(), range.OTEUpper(), (range.IsInOTE(price) ? "INSIDE" : "outside"));
+      return text + " Shows where price is, NOT a buy or sell signal.\n";
+   }
+
+   static string AreaName(ENUM_RANGE_AREA area)
+   {
+      switch(area)
+      {
+         case RANGE_AREA_BELOW:       return "BELOW THE RANGE";
+         case RANGE_AREA_DISCOUNT:    return "DISCOUNT";
+         case RANGE_AREA_EQUILIBRIUM: return "EQUILIBRIUM";
+         case RANGE_AREA_PREMIUM:     return "PREMIUM";
+         case RANGE_AREA_ABOVE:       return "ABOVE THE RANGE";
+      }
+      return "NONE";
    }
 };

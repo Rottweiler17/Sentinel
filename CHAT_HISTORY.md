@@ -319,7 +319,30 @@ This log persistently records all user questions, technical discussions, archite
 - **Test**: Gold prices from 14 to 30 December, read from the owner's MT5 history (read only). Rules were set before looking.
 - **Result**: Passed on M5 and M15, failed on H1. QUIET could not be told apart from NORMAL. Details are in the audit document.
 - **Files added**: `8_read_mt5_history.py` and `9_check_new_prices.py` in `Research/DirectionTest`. No app code changed.
-- **Next recommended task**: Show "do not use" on H1 and other untested timeframes in the panel.
+
+### Activity Level Limited to M5 and M15 (Dec 30, 2026)
+- **Owner request**: "Change the panel".
+- **Implemented**: The panel shows a level on M5 and M15 only. Other timeframes show DO NOT USE ON THIS TIMEFRAME.
+- **Bug found and fixed**: After switching timeframe, the guide could stay on WAITING FOR DATA until the next candle closed. `VolumeEngine` marked a candle as counted even when MT5 had not loaded its history. It now retries on the next tick.
+- **Files modified**: `SentinelAppMenu.mqh`, `ActivityGuide.mqh`, `VolumeEngine.mqh`, `PipelineValidationTest.mqh`.
+- **Tests performed** (isolated MT5, no account): Structure 23 of 23, modules 53 of 53. App checked on M1, M5, M15 and H1. Switching to M15 from a cold start: old version stuck 3 of 3 times, new version 0 of 3.
+- **Compilation**: All 16 engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
+- **Installed in MT5** (owner approved, Dec 30): app and both test scripts compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-30_b` (verified).
+- **Next recommended task**: Reload the indicator, check M15 and H1 on the live chart, then commit.
+
+---
+
+### Dealing Range, Premium, Discount and OTE Layer (Dec 30, 2026)
+- **Owner request**: Asked whether Sentinel includes the ICT concepts, then "Add the zones".
+- **Finding**: Of 15 concepts, four were working (structure, liquidity, FVG, order blocks), kill zones partly, ten missing. The ICT checklist exists but is never called.
+- **Implemented**: New `DealingRangeEngine`, a chart layer on key `D`, input `InpShowDealingRange` (off by default) and a panel section. Rules are in the audit document.
+- **Files added**: three in `Engines/DealingRange`, two scripts in `Research/DirectionTest`, `docs/images/dealing_range_h1.png`.
+- **Files modified**: `MarketContext.mqh`, `OverlayManager.mqh`, `ObjectPoolRenderer.mqh`, `LayerManager.mqh`, `VisualizationTypes.mqh`, `SentinelAppEngine.mqh`, `SentinelAppMenu.mqh`, `SentinelDeveloper.mq5`, `PipelineValidationTest.mqh`.
+- **Tests performed** (isolated MT5, no account): Structure 23 of 23, modules 59 of 59. Independent Python version had 0 differences on 16,287 candles. App checked on M5, M15 and H1 at two dates; 0 objects left after removal.
+- **Compilation**: All engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
+- **Not performed**: Pressing the `D` key (the layer was switched on through its input), testing whether the zones help.
+- **Installed in MT5** (owner approved, Dec 30): app and both test scripts compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-30_c` (verified).
+- **Next recommended task**: Commit, then test whether order blocks and gaps do better in discount or premium.
 
 ---
 

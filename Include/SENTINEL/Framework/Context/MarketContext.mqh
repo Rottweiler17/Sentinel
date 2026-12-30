@@ -17,6 +17,7 @@
 #include "../../Engines/OrderBlock/OrderBlockSnapshot.mqh"
 #include "../../Engines/FVG/FVGSnapshot.mqh"
 #include "../../Engines/Confluence/ConfluenceSnapshot.mqh"
+#include "../../Engines/DealingRange/DealingRangeTypes.mqh"
 
 /// @struct SMarketContext
 /// @brief Unified, immutable snapshot representing the complete market state at a specific moment.
@@ -42,6 +43,7 @@ struct SMarketContext
    SOrderBlockSnapshot  orderBlocks;
    SFVGSnapshot         fairValueGaps;
    SConfluenceSnapshot  confluence;
+   SDealingRange        dealingRange;     ///< Shown on the chart only, no score uses it
 
    /// @brief Resets all aggregated snapshots to clean zero state.
    void Reset()
@@ -63,5 +65,6 @@ struct SMarketContext
       orderBlocks.Reset();
       fairValueGaps.Reset();
       confluence.Reset();
+      dealingRange.Reset();
    }
 };

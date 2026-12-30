@@ -71,7 +71,7 @@ public:
    }
 
    /// @brief Gets pointer to object at index.
-   bool SetObjectDetails(int idx, datetime t1, double p1, datetime t2, double p2, color c, int w = 1, string text = "")
+   bool SetObjectDetails(int idx, datetime t1, double p1, datetime t2, double p2, color c, int w = 1, string text = "", ENUM_LINE_STYLE style = STYLE_SOLID)
    {
       if(idx < 0 || idx >= m_activeCount)
          return false;
@@ -83,6 +83,7 @@ public:
       m_pool[idx].objColor = c;
       m_pool[idx].width    = w;
       m_pool[idx].text     = text;
+      m_pool[idx].style    = style;
       return true;
    }
 

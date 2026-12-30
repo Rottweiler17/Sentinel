@@ -5,7 +5,7 @@
 #property strict
 
 /// @enum ENUM_VISUALIZATION_LAYER
-/// @brief 10 independent rendering layers.
+/// @brief Independent rendering layers.
 enum ENUM_VISUALIZATION_LAYER
 {
    LAYER_PRICE = 0,
@@ -18,6 +18,7 @@ enum ENUM_VISUALIZATION_LAYER
    LAYER_VOLUME,
    LAYER_ORDER_FLOW,
    LAYER_DEBUG,
+   LAYER_DEALING_RANGE,
    LAYER_COUNT
 };
 

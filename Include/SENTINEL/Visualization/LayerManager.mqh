@@ -7,7 +7,7 @@
 #include "VisualizationTypes.mqh"
 
 /// @class CLayerManager
-/// @brief Manages 10 independent rendering layers and visibility states.
+/// @brief Manages the independent rendering layers and visibility states.
 class CLayerManager
 {
 private:

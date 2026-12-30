@@ -11,6 +11,7 @@
 #include "../../Include/SENTINEL/Engines/State/MarketStateEngine.mqh"
 #include "../../Include/SENTINEL/Engines/OrderBlock/OrderBlockEngine.mqh"
 #include "../../Include/SENTINEL/Engines/FVG/FVGEngine.mqh"
+#include "../../Include/SENTINEL/Engines/DealingRange/DealingRangeEngine.mqh"
 #include "../../Include/SENTINEL/Engines/Confluence/ConfluenceEngine.mqh"
 #include "../../Include/SENTINEL/Framework/Decisions/ActivityGuide.mqh"
 #include "../../Include/SENTINEL/Visualization/VisualizationEngine.mqh"
@@ -35,6 +36,7 @@ private:
    CFVGEngine                     m_fvgEngine;
    CConfluenceEngine              m_confluenceEngine;
    CActivityGuide                 m_activityGuide;
+   CDealingRangeEngine            m_dealingRangeEngine;
    CVisualizationEngine           m_visualizationEngine;
    CICTValidationModule           m_ictValidationModule;
 
@@ -89,6 +91,7 @@ public:
       CSentinelAppLogger::LogInitSubsystem("9. Confluence Engine", true, 0.20);
 
       m_activityGuide.Initialize();
+      m_dealingRangeEngine.Initialize(NULL, NULL);
 
       // 3. Developer Visualization Toolkit
       m_visualizationEngine.Initialize(chartId);
@@ -177,6 +180,9 @@ public:
       // Activity guide: separate from the confluence and decision fields above
       m_activityGuide.Update(m_context);
 
+      m_dealingRangeEngine.ProcessDealingRange(m_context);
+      m_context.dealingRange = m_dealingRangeEngine.GetRange();
+
       // 10. Update Developer Visualization with REAL populated context!
       m_visualizationEngine.Render(m_context);
 
@@ -243,6 +249,14 @@ public:
             PrintFormat("[SENTINEL-TOGGLE] Fair Value Gaps Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
             return true;
          }
+         else if(key == 'D') // Dealing Range Layer Toggle
+         {
+            bool cur = m_visualizationEngine.GetSnapshot().layerActive[LAYER_DEALING_RANGE];
+            m_visualizationEngine.SetLayerVisible(LAYER_DEALING_RANGE, !cur);
+            RefreshVisuals();
+            PrintFormat("[SENTINEL-TOGGLE] Dealing Range Overlay %s", (!cur ? "ENABLED" : "DISABLED"));
+            return true;
+         }
       }
       return m_visualizationEngine.OnChartEvent(id, lparam, dparam, sparam);
    }
@@ -262,6 +276,7 @@ public:
          m_fvgEngine.Shutdown();
          m_confluenceEngine.Reset();
          m_activityGuide.Shutdown();
+         m_dealingRangeEngine.Shutdown();
          m_context.Reset();
          m_initialized = false;
          CSentinelAppLogger::Log(LOG_CAT_RUNTIME, "Shutdown Complete.");

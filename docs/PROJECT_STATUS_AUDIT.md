@@ -155,7 +155,7 @@ Next hour's range on XAUUSD, where 1.00 is the average (H1: next four hours):
 | M15, all years | 0.72 | 0.87 | 1.54 | 1.21 times to 2024, 1.28 after |
 | H1, all years | 0.87 | 0.93 | 1.28 | 1.13 times to 2024, 1.09 after |
 
-- The order quiet, normal, active held in every year from 2021 to 2026 on M5 and M15. On H1 it failed in 2025, so the panel calls the guide most reliable on M5 and M15.
+- The order quiet, normal, active held in every year from 2021 to 2026 on M5 and M15. On H1 it failed in 2025.
 - **Most of the effect is the time of day.** Beyond that, ACTIVE adds roughly 10 to 30% on M5 and M15.
 - The corrected session scores raised the rank correlation with the next hour's range on M5 from 0.354 to 0.404 in 2021 to 2024, the years they were measured on. In 2025 and 2026 there was no gain (0.302 and 0.300).
 - 2025 and 2026 were used here for price range only. No direction result was calculated on them.
@@ -175,7 +175,30 @@ These 12 trading days came after all earlier measurements. The rule was set befo
 - ACTIVE moved more than the other candles on 12 of 12 days, on both M5 and M15. On H1 it did so on 6 of 12.
 - QUIET was too close to NORMAL to tell apart (95% range of the ratio: 0.82 to 1.14 on M5).
 - On M15 and H1, ACTIVE added nothing beyond the hour of day. Twelve days are too few to settle that.
-- Do not use the guide on H1.
+- The panel therefore shows a level on M5 and M15 only. On every other timeframe it says DO NOT USE ON THIS TIMEFRAME.
+
+### Dealing range, premium, discount and OTE (2026-12-30)
+
+A chart layer, off by default. Press `D` to show it. The panel always lists the numbers. Code: `Engines/DealingRange`.
+
+1. Each structure break (BOS or CHOCH) starts a new range. For a rising break it runs from the lowest point between the broken high and the break, up to the highest point since. Falling breaks are the mirror image.
+2. The range stretches when price goes further. A wick back through the start keeps it. A close through the start ends it, and there is no range until the next break.
+3. Equilibrium is the middle. Below it is discount, above it is premium.
+4. OTE is the zone where 61.8% to 79% of the move has been given back.
+5. Only closed candles change the range, so the zones move as new highs or lows close.
+
+It describes where price is. No score, activity level or other engine uses it, and **it has not been tested for predicting direction**.
+
+| 16,287 real XAUUSD M5 candles | |
+|---|---|
+| Structure breaks | 767 |
+| A range was active | 95.7% of candles |
+| Ended by a close through the start | 55 |
+| Close in premium / in OTE, while active | 45.1% / 8.0% |
+| Independent Python version | 0 differences |
+| 21 simulated reloads, 14,187 candles compared | 0 differences |
+
+ICT rules differ between teachers. These are common choices made for this project, not market facts.
 
 ### Structure rules now implemented
 1. Only closed candles are used. History and live candles go through the same code.

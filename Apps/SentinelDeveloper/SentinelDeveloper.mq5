@@ -15,6 +15,7 @@ input bool InpShowStructure   = true;  // [X] Show Market Structure Layer (Swing
 input bool InpShowLiquidity   = false; // [ ] Show Liquidity Layer
 input bool InpShowOrderBlocks = false; // [ ] Show Order Blocks Layer
 input bool InpShowFVG         = false; // [ ] Show Fair Value Gap Layer
+input bool InpShowDealingRange = false; // [ ] Show Dealing Range Layer (premium, discount, OTE)
 input bool InpShowSessions    = false; // [ ] Show Session Layer
 
 // Application Instance
@@ -40,6 +41,7 @@ int OnInit()
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_LIQUIDITY, InpShowLiquidity);
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_ORDER_BLOCKS, InpShowOrderBlocks);
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_FVG, InpShowFVG);
+      g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_DEALING_RANGE, InpShowDealingRange);
       g_appEngine.GetVisualizationEngine().SetLayerVisible(LAYER_SESSIONS, InpShowSessions);
    }
 
