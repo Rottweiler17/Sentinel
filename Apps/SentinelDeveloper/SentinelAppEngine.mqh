@@ -14,12 +14,15 @@
 #include "../../Include/SENTINEL/Engines/DealingRange/DealingRangeEngine.mqh"
 #include "../../Include/SENTINEL/Engines/Confluence/ConfluenceEngine.mqh"
 #include "../../Include/SENTINEL/Framework/Decisions/ActivityGuide.mqh"
+#include "../../Include/SENTINEL/Framework/Context/HistoryReplay.mqh"
 #include "../../Include/SENTINEL/Visualization/VisualizationEngine.mqh"
 #include "../../Include/SENTINEL/Strategies/ICT/ICTValidationModule.mqh"
 
 #include "SentinelAppLogger.mqh"
 #include "SentinelAppPerformanceTracker.mqh"
 #include "SentinelAppMenu.mqh"
+
+#define APP_REPLAY_CANDLES 3000 ///< History worked through at start
 
 /// @class CSentinelAppEngine
 /// @brief Main lifecycle facade class for Sentinel Developer Application.
@@ -43,9 +46,10 @@ private:
    CSentinelAppPerformanceTracker m_perfTracker;
    ulong                          m_sequenceNumber;
    bool                           m_initialized;
+   bool                           m_isHistoryReplayed;
 
 public:
-   CSentinelAppEngine() : m_sequenceNumber(0), m_initialized(false)
+   CSentinelAppEngine() : m_sequenceNumber(0), m_initialized(false), m_isHistoryReplayed(false)
    {
       m_context.Reset();
       m_ictChecklist.Reset();
@@ -113,6 +117,12 @@ public:
          return false; // History not ready; retried on the next tick
       CopyBar(rates[0], m_context.marketData.currentCandle);
       CopyBar(rates[1], m_context.marketData.previousCandle);
+
+      if(!m_isHistoryReplayed)
+      {
+         m_isHistoryReplayed = CHistoryReplay::Run(m_context, APP_REPLAY_CANDLES, m_structureEngine, m_liquidityEngine, m_orderBlockEngine);
+         if(!m_isHistoryReplayed) return false; // Retried on the next tick
+      }
 
       // 2. Process Structure Engine
       m_structureEngine.ProcessStructure(m_context.marketData);
@@ -223,7 +233,8 @@ public:
          m_dealingRangeEngine.Shutdown();
          m_context.Reset();
          m_ictChecklist.Reset();
-         m_initialized = false;
+         m_initialized       = false;
+         m_isHistoryReplayed = false;
          CSentinelAppLogger::Log(LOG_CAT_RUNTIME, "Shutdown Complete.");
       }
    }

@@ -93,7 +93,7 @@ Also fixed: `liquidity.tolerance_pips` was read but never applied, and a finishe
 Evidence on 16,287 real XAUUSD M5 candles: 1,751 levels, 861 swept, 819 broken, 71 still standing. An independent Python version agreed on every candle.
 
 Known limits:
-- After a reload the engine only knows the last 20 swings. Over 21 simulated reloads, the recent sweep direction matched a continuous run on 98% of candles, but the score matched on only 78%.
+- (Improved on 2026-12-30, see "Reload gives the same result".) After a reload the engine only knows the last 20 swings. Over 21 simulated reloads, the recent sweep direction matched a continuous run on 98% of candles, but the score matched on only 78%.
 - Pool confidence (85/90) and volume (500/1000) are still fixed numbers. Partial and complete sweeps are not implemented.
 
 ### Order Blocks and FVG repaired (2026-12-29)
@@ -126,7 +126,7 @@ Shared rules: only closed candles count, each once. At start-up both engines rep
 **They do not predict direction on this data.** One hour later, price had moved the way of the side with more open zones 48.3% of the time for gaps and 47.3% for blocks. After the first touch of a zone it was 48.9% and 48.6%.
 
 Known limits:
-- After a reload, blocks are only rebuilt from the breaks Structure still lists (newest 10 BOS and 10 CHOCH).
+- (Fixed on 2026-12-30.) After a reload, blocks are only rebuilt from the breaks Structure still lists (newest 10 BOS and 10 CHOCH).
 - At least one gap was open on 99.9% of candles and one block on 97.9%. The ICT checklist only asks whether one exists, so those two checks are almost always ticked and mean little.
 - Gaps and blocks agree with the structure trend about 64% of the time, so the app's confluence score partly counts the trend again.
 - Both engines read candle history from MT5 to catch up, as Structure and Liquidity do. The Phase 14 document says FVG never does this.
@@ -256,7 +256,25 @@ ICT rules differ between teachers. These are common choices made for this projec
 - **Found by the real timings:** 17.3 of 17.5 ms per tick went into redrawing 87 objects that had not moved. Only changed objects are sent now: 0.75 ms. One measurement each, offline chart, all layers on.
 - **Volatility limits:** HIGH from 1.5 and LOW up to 0.5 were already in the settings. On gold from July 2021 on, that marks 10.9% and 7.9% of M5 candles, 10.1% and 3.0% on M15.
 - **The checklist is a description.** None of the 54 direction ideas tested so far passed, so "7 of 8 present" says nothing about where price goes.
-- **Tests:** 45 of 45 targets compile, structure 23 of 23, modules 76 of 76 (59 to 70 are new), framework 19 of 19. App checked on M5 and H1: levels equal MT5's, click, key `E`, and removal.
+- **Tests:** 45 of 45 targets compile, structure 23 of 23, modules 78 of 78 (59 to 72 are new), framework 19 of 19. App checked on M5 and H1: levels equal MT5's, click, key `E`, and removal.
+
+### Reload gives the same result as running on (2026-12-30)
+
+At start the app now walks up to 3,000 old candles through Structure, Liquidity and Order Blocks together, one at a time (`Framework/Context/HistoryReplay.mqh`). Before, Liquidity and Order Blocks started from the newest 20 swings and 20 breaks only.
+
+22 simulated reloads on real gold M5 candles, 12,687 candles compared with a run that never stopped:
+
+| Candles that differ | Before | Now |
+|---|---|---|
+| Trend and trend strength | 0 | 0 |
+| Order blocks | 416 | 0 |
+| Recent sweep direction | 264 | 23 |
+| Liquidity score | 3,106 | 226 |
+| Nearest level above / below | 471 / 649 | 63 / 12 |
+| Latest sweep | 907 | 57 |
+| Number of standing levels | all | all |
+
+What is left comes from levels older than 3,000 candles. Start-up took 47 ms at most in that test and the app's first tick 65 ms.
 
 ### Known limits (2026-12-30)
 
@@ -264,7 +282,7 @@ ICT rules differ between teachers. These are common choices made for this projec
 - **Volume profile** (POC, VAH, VAL) is not built.
 - **Session hours** assume broker time GMT+2, or GMT+3 in the US summer.
 - **Feature confidence** values in `FeatureExtractor.mqh` are still fixed numbers. The app does not use them.
-- **After a reload**, older order blocks and liquidity levels are not all rebuilt (see those sections).
+- **After a reload**, liquidity levels older than 3,000 candles are missing (see below).
 
 ### Structure rules now implemented
 1. Only closed candles are used. History and live candles go through the same code.

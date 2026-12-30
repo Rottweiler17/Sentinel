@@ -169,6 +169,17 @@ public:
       return true;
    }
 
+   /// @brief Analyses one old candle without raising events, and refreshes the snapshot.
+   void ReplayClosedBar(const SBarData &bar, const string symbol, ENUM_TIMEFRAMES tf)
+   {
+      m_feedSymbol         = symbol;
+      m_feedTimeframe      = tf;
+      m_isReplayingHistory = true;
+      ProcessClosedBar(bar, tf);
+      m_isReplayingHistory = false;
+      UpdateSnapshot(bar.time);
+   }
+
    /// @brief Registers a newly identified swing point.
    void RegisterSwing(const SSwingPoint &swing)
    {

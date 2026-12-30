@@ -390,7 +390,18 @@ This log persistently records all user questions, technical discussions, archite
 - **Decision**: The ICT checklist's last condition repeated the confluence score. It now checks the discount or premium side of the dealing range.
 - **Tests performed** (isolated MT5): 45 of 45 targets compile. Structure 23 of 23, modules 76 of 76, framework 19 of 19 on EURUSD and on gold. App checked on M5 and H1.
 - **Not performed**: Installing in the owner's MT5, a live alert.
-- **Next recommended task**: Rebuild older order blocks and liquidity levels after a reload.
+- **Committed**: `43125ba`.
+
+---
+
+### Reload Fix (Dec 30, 2026)
+- **Owner request**: Same as above, continue with the next open item.
+- **Problem**: After a reload or timeframe change, older order blocks and liquidity levels were missing.
+- **Implemented**: `Framework/Context/HistoryReplay.mqh` feeds 3,000 old candles to Structure, Liquidity and Order Blocks together at start.
+- **Result**: 22 simulated reloads, 12,687 candles. Order blocks differ on 0 (before 416), liquidity score on 226 (before 3,106).
+- **Tests performed** (isolated MT5): 45 of 45 targets compile. Structure 23 of 23, modules 78 of 78, framework 19 of 19 on EURUSD and on gold. App checked on M5 and H1.
+- **Not performed**: Installing in the owner's MT5, a live alert.
+- **Next recommended task**: Install this version, then watch it on XAUUSD M5. New ICT concepts or a volume profile would be new features and need the owner's choice.
 
 ---
 

@@ -22,6 +22,7 @@
 #include "../Framework/Decisions/ActivityGuide.mqh"
 #include "../Framework/Decisions/ActivityAlert.mqh"
 #include "../Framework/Context/ContextEngine.mqh"
+#include "../Framework/Context/HistoryReplay.mqh"
 
 /// @class CEventCounter
 /// @brief Counts events of one type.
@@ -910,6 +911,62 @@ private:
       delete state;
    }
 
+   /// @brief Replays `count` candles ending at `shift`, then feeds the later ones one at a time. Returns what the engines hold.
+   static string ReplayText(const string symbol, int shift, int count)
+   {
+      static SMarketContext c;
+      c.Reset();
+      c.marketData.symbol    = symbol;
+      c.marketData.timeframe = (ENUM_TIMEFRAMES)_Period;
+      c.marketData.point     = _Point;
+      c.marketData.previousCandle.time = iTime(_Symbol, _Period, shift);
+
+      CStructureEngine  *structure   = new CStructureEngine();
+      CLiquidityEngine  *liquidity   = new CLiquidityEngine();
+      COrderBlockEngine *orderBlocks = new COrderBlockEngine();
+      bool isReady = CHistoryReplay::Run(c, count, structure, liquidity, orderBlocks);
+      for(int i = shift - 1; isReady && i >= 1; i--)
+      {
+         SBarData candle;
+         ZeroMemory(candle);
+         candle.time  = iTime(_Symbol, _Period, i);
+         candle.open  = iOpen(_Symbol, _Period, i);
+         candle.high  = iHigh(_Symbol, _Period, i);
+         candle.low   = iLow(_Symbol, _Period, i);
+         candle.close = iClose(_Symbol, _Period, i);
+         c.marketData.previousCandle = candle;
+         c.marketData.time = candle.time;
+         c.marketData.bid  = candle.close;
+         structure.ReplayClosedBar(candle, symbol, (ENUM_TIMEFRAMES)_Period);
+         c.structure = structure.GetSnapshot();
+         liquidity.ProcessLiquidity(c.marketData, c.structure);
+         orderBlocks.ProcessOrderBlocks(c);
+      }
+
+      SStructureSnapshot  s = structure.GetSnapshot();
+      SLiquiditySnapshot  l = liquidity.GetSnapshot();
+      SOrderBlockSnapshot o = orderBlocks.GetSnapshot();
+      string text = StringFormat("ready %d, candles %d, breaks %d, levels %d, finished score %.0f, sweep %d, blocks %d:", (int)isReady, s.barsProcessed, s.totalBOS + s.totalCHOCH,
+                                 l.activePoolsCount, l.liquidityQualityScore, (int)l.latestSweep.sweepTime, o.activeBlocksCount);
+      for(int i = 0; i < o.activeBlocksCount; i++)
+         text += " " + IntegerToString((long)o.activeBlocks[i].creationTime);
+      delete structure;
+      delete liquidity;
+      delete orderBlocks;
+      return text;
+   }
+
+   static void TestReplayOnChart()
+   {
+      if(Bars(_Symbol, _Period) < 602)
+      {
+         Line("[SKIP] 71-72 Replay: this chart has too little history");
+         return;
+      }
+      Check("71 Replayed candles give the same result as candles that arrive one at a time", ReplayText(_Symbol, 1, 600), ReplayText(_Symbol, 201, 400));
+      Check("72 Without history the replay asks to be tried again", ReplayText("NO_SUCH_SYMBOL", 1, 600), "ready 0, candles 0, breaks 0, levels 0, finished score 0, sweep 0, blocks 0:");
+   }
+
    static string LevelText(const SReferenceLevels &l)
    {
       int d = MathMax(_Digits, 2);
@@ -996,6 +1053,7 @@ public:
       TestICTChecklist();
       TestDataOnChart();
       TestHistoryOnChart();
+      TestReplayOnChart();
       Line(StringFormat("=== %d passed, %d failed ===", s_passed, s_failed));
 
       int file = FileOpen("SentinelPipelineTests.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);
