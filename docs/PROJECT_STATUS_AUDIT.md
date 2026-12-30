@@ -15,7 +15,7 @@ The findings below describe commit `ad43386`. These have since been fixed in the
 | Misleading quality percentage | Removed; the panel shows real totals |
 | Missing `previousCandle`, `point`, symbol, timeframe, tick volume | Filled in |
 
-**Still open:** the 18 non-compiling test files, V2-V6, `trendStrength`, and everything in section 5. FVG detection now receives candles in the app, but its results are unvalidated and its drawing is still a placeholder.
+**Still open:** the 18 non-compiling test files, V2-V6, `trendStrength`, and everything in section 5. Order Blocks and FVG were repaired later (see below).
 
 **Checked on real XAUUSD prices** (81,434 M1 candles, 1 Oct to 21 Dec 2026, offline MT5):
 
@@ -73,7 +73,7 @@ What the labels are worth on that data, over the next hour:
 
 Limits: order flow is built from trend and volume, so those two partly count twice. Confidence is still a fixed number.
 
-**Effect on the app:** `trendStrength` was always 0 before. Market State now reports "trending" when it is 60 or more (45.5% of these candles), which feeds the app's confluence score, and order blocks now carry a strength. This reaches MT5 only after a new install.
+**Effect on the app:** `trendStrength` was always 0 before. Market State now reports "trending" when it is 60 or more (45.5% of these candles), which feeds the app's confluence score. This reaches MT5 only after a new install.
 
 ### Liquidity engine repaired (2026-12-23)
 
@@ -94,6 +94,43 @@ Evidence on 16,287 real XAUUSD M5 candles: 1,751 levels, 861 swept, 819 broken, 
 Known limits:
 - After a reload the engine only knows the last 20 swings. Over 21 simulated reloads, the recent sweep direction matched a continuous run on 98% of candles, but the score matched on only 78%.
 - Pool confidence (85/90) and volume (500/1000) are still fixed numbers. Partial and complete sweeps are not implemented.
+
+### Order Blocks and FVG repaired (2026-12-29)
+
+Shared rules: only closed candles count, each once. At start-up both engines replay history. A gap or block is dropped after 500 candles (`fvg.max_age_candles`, `orderblock.max_age_candles`).
+
+**Fair value gaps**
+1. A gap is the space between candle 1 and candle 3 that they do not both cover, at least 10 points high (`fvg.min_gap_size_points`; $0.10 on gold).
+2. The three candles must follow each other directly, so a jump over a market close is not a gap (timeframes below D1).
+3. The deepest wick into the gap sets how much is filled. Touching the far edge finishes it.
+4. Staying inside for several candles is one visit.
+5. Strength is the gap height against the average range of the 20 candles before it.
+
+**Order blocks**
+1. Every structure break (BOS or CHOCH) looks for its starting candle. For a bullish break: find the lowest point between the broken high and the break, then take the last down candle at or before it. Bearish is the mirror image.
+2. The block covers that candle and reaches to the turning point.
+3. The move away needs a candle body at least as large as the average candle range (`orderblock.min_strength` 50). This replaces the volume spike, which the app never supplies.
+4. A block ends in one of four ways: **used** (price returns to its middle), **broken** (a close through it), a third shallow visit, or old age.
+
+**Drawing:** boxes sit at the real price and start at the real candle. Order blocks have thick borders, gaps thin ones, newest 10 of each. Press `O` and `F` to show them.
+
+| 16,287 real XAUUSD M5 candles | Gaps | Order blocks |
+|---|---|---|
+| Found | 3,463 | 476 |
+| Finished | 3,275 filled, 182 too old | 320 used, 57 broken, 95 third visit or too old |
+| Still open at the end | 6 | 4 |
+| Independent Python version | 0 differences | 0 differences |
+| 21 simulated reloads, 14,187 candles compared | Identical | Different on 591 (4.2%), only by missing blocks |
+
+**They do not predict direction on this data.** One hour later, price had moved the way of the side with more open zones 48.3% of the time for gaps and 47.3% for blocks. After the first touch of a zone it was 48.9% and 48.6%.
+
+Known limits:
+- After a reload, blocks are only rebuilt from the breaks Structure still lists (newest 10 BOS and 10 CHOCH).
+- At least one gap was open on 99.9% of candles and one block on 97.9%. The ICT checklist only asks whether one exists, so those two checks are almost always ticked and mean little.
+- Gaps and blocks agree with the structure trend about 64% of the time, so the app's confluence score partly counts the trend again.
+- Both engines read candle history from MT5 to catch up, as Structure and Liquidity do. The Phase 14 document says FVG never does this.
+- Zone confidence is now 0, meaning not measured. The confluence weights and confidence (0.82, 0.78) are still fixed numbers.
+- The rules are common definitions chosen for this project, not market facts.
 
 ### Structure rules now implemented
 1. Only closed candles are used. History and live candles go through the same code.

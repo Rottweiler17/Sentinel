@@ -10,6 +10,8 @@
 #include "../Engines/Volume/VolumeEngine.mqh"
 #include "../Engines/OrderFlow/OrderFlowEngine.mqh"
 #include "../Engines/Confluence/ConfluenceEngine.mqh"
+#include "../Engines/FVG/FVGEngine.mqh"
+#include "../Engines/OrderBlock/OrderBlockEngine.mqh"
 #include "../Framework/Zones/ZoneEngine.mqh"
 #include "../Framework/Features/FeatureEngine.mqh"
 #include "../Framework/Decisions/DecisionEngine.mqh"
@@ -26,7 +28,7 @@ public:
 };
 
 /// @class CPipelineValidationTest
-/// @brief Tests seven modules and the Liquidity engine on hand-made candles. The Data tests use the current chart's own history.
+/// @brief Tests seven modules and the Liquidity, FVG and Order Block engines on hand-made candles. The Data tests use the current chart's own history.
 class CPipelineValidationTest
 {
 private:
@@ -361,6 +363,198 @@ private:
             "active 1, equal lows 100.0, touches 2");
    }
 
+   /// @brief Closed candle for the FVG and Order Block tests. `flip` turns the chart upside down around 100.
+   static void SetCandle(SMarketContext &c, int index, double open, double high, double low, double close, bool flip = false)
+   {
+      MakeMarket(c.marketData, index, flip ? 200.0 - low : high, flip ? 200.0 - high : low, flip ? 200.0 - close : close, 100);
+      c.marketData.previousCandle.open = flip ? 200.0 - open : open;
+      c.structure.barsProcessed = 1000;
+   }
+
+   static string GapText(CFVGEngine &engine)
+   {
+      SFVGSnapshot s = engine.GetSnapshot();
+      return StringFormat("open %d, %.1f-%.1f, strength %.0f, filled %.0f%%, visits %d, found %d, done %d, expired %d", s.activeGapsCount, s.activeGaps[0].lowerPrice,
+                          s.activeGaps[0].upperPrice, s.activeGaps[0].strength, s.activeGaps[0].fillPercentage, s.activeGaps[0].touchCount,
+                          engine.Statistics().TotalDetected(), engine.Statistics().TotalFilled(), engine.Statistics().TotalExpired());
+   }
+
+   /// @brief Three candles with a gap from 101 to 102. Range before the gap is 2, so strength is 50.
+   static void MakeGap(CFVGEngine &engine, SMarketContext &c, bool flip, double thirdLow = 102.0)
+   {
+      SetCandle(c, 0, 100.0, 101.0, 99.0, 100.5, flip);
+      engine.ProcessFVGs(c);
+      SetCandle(c, 1, 100.9, 104.0, 100.8, 103.8, flip);
+      engine.ProcessFVGs(c);
+      SetCandle(c, 2, 103.8, 105.0, thirdLow, 104.5, flip);
+      c.marketData.currentCandle.low  = 90.0; // Still forming: must not fill the gap
+      c.marketData.currentCandle.high = 110.0;
+      engine.ProcessFVGs(c);
+   }
+
+   static void TestFVG()
+   {
+      CEventBus bus;
+      CEventCounter created;
+      bus.Subscribe(EVENT_MKT_ZONE_CREATED, (IEventListener*)GetPointer(created));
+      static SMarketContext c;
+      c.Reset();
+      CFVGEngine *engine = new CFVGEngine();
+      engine.Initialize(NULL, GetPointer(bus));
+      MakeGap(engine, c, false);
+      for(int tick = 0; tick < 50; tick++) engine.ProcessFVGs(c);
+      Check("27 One gap per pattern, however many ticks arrive", GapText(engine) + StringFormat(", events %d", created.count),
+            "open 1, 101.0-102.0, strength 50, filled 0%, visits 0, found 1, done 0, expired 0, events 1");
+
+      double lows[4] = {101.5, 101.7, 103.0, 101.4};
+      for(int i = 0; i < 4; i++)
+      {
+         SetCandle(c, 3 + i, 104.0, 105.0, lows[i], 104.0);
+         for(int tick = 0; tick < 5; tick++) engine.ProcessFVGs(c);
+      }
+      Check("28 Two visits are counted once each, deepest fill is kept", GapText(engine) + StringFormat(", state %d", (int)engine.GetSnapshot().activeGaps[0].lifecycleState),
+            StringFormat("open 1, 101.0-102.0, strength 50, filled 60%%, visits 2, found 1, done 0, expired 0, state %d", (int)FVG_STATE_PARTIALLY_FILLED));
+
+      SetCandle(c, 7, 104.0, 105.0, 101.0, 104.0);
+      engine.ProcessFVGs(c);
+      Check("29 A gap filled to its far edge is finished", GapText(engine), "open 0, 0.0-0.0, strength 0, filled 0%, visits 0, found 1, done 1, expired 0");
+      delete engine;
+
+      engine = new CFVGEngine();
+      c.Reset();
+      MakeGap(engine, c, true);
+      Check("30 A falling gap mirrors a rising one", GapText(engine) + StringFormat(", bearish %d", (int)(engine.GetSnapshot().activeGaps[0].direction == FVG_BEARISH)),
+            "open 1, 98.0-99.0, strength 50, filled 0%, visits 0, found 1, done 0, expired 0, bearish 1");
+      delete engine;
+
+      engine = new CFVGEngine();
+      c.Reset();
+      MakeGap(engine, c, false);
+      for(int i = 3; i < 502; i++)
+      {
+         SetCandle(c, i, 104.0, 105.0, 103.0, 104.0);
+         engine.ProcessFVGs(c);
+      }
+      int before = engine.GetSnapshot().activeGapsCount;
+      SetCandle(c, 502, 104.0, 105.0, 103.0, 104.0);
+      engine.ProcessFVGs(c);
+      Check("31 An unfilled gap is dropped after 500 candles", StringFormat("%d then %d, expired %d", before, engine.GetSnapshot().activeGapsCount, engine.Statistics().TotalExpired()), "1 then 0, expired 1");
+      delete engine;
+
+      string sizes = "";
+      double thirdLows[2] = {101.09, 101.10};
+      for(int i = 0; i < 2; i++)
+      {
+         engine = new CFVGEngine();
+         c.Reset();
+         MakeGap(engine, c, false, thirdLows[i]);
+         sizes += IntegerToString(engine.GetSnapshot().activeGapsCount) + " ";
+         delete engine;
+      }
+      Check("32 Minimum size is 10 points: 9 is ignored, 10 counts", sizes, "0 1 ");
+
+      engine = new CFVGEngine();
+      c.Reset();
+      SetCandle(c, 0, 100.0, 101.0, 99.0, 100.5);
+      engine.ProcessFVGs(c);
+      SetCandle(c, 600, 103.0, 104.0, 102.8, 103.8); // Two days later
+      engine.ProcessFVGs(c);
+      SetCandle(c, 601, 103.8, 105.0, 103.0, 104.5);
+      engine.ProcessFVGs(c);
+      Check("33 A jump over a market close is not a gap", IntegerToString(engine.GetSnapshot().activeGapsCount), "0");
+      delete engine;
+   }
+
+   static string BlockText(COrderBlockEngine &engine)
+   {
+      SOrderBlockSnapshot s = engine.GetSnapshot();
+      return StringFormat("standing %d, %.1f-%.1f, candle %d, strength %.0f, fresh %.0f, visits %d | found %d, used %d, broken %d, expired %d", s.activeBlocksCount,
+                          s.activeBlocks[0].lowerPrice, s.activeBlocks[0].upperPrice, s.activeBlocksCount > 0 ? (int)(s.activeBlocks[0].creationTime - 1700006400) / 300 : -1,
+                          s.activeBlocks[0].strength, s.activeBlocks[0].freshness, s.activeBlocks[0].retestCount, engine.Statistics().TotalDetected(),
+                          engine.Statistics().TotalMitigated(), engine.Statistics().TotalInvalidated(), engine.Statistics().TotalExpired());
+   }
+
+   /// @brief High at candle 0, last down candle at 2, lowest low at 3, close above the high at 5.
+   static void MakeBlock(COrderBlockEngine &engine, SMarketContext &c, bool flip, double breakOpen = 101.9)
+   {
+      c.Reset();
+      double k[6][4] = {{102.0, 103.0, 101.5, 102.5}, {102.5, 102.6, 100.8, 101.0}, {101.0, 101.2, 99.5, 100.0},
+                        {100.0, 100.5, 99.4, 100.4}, {100.4, 102.0, 100.3, 101.9}, {101.9, 104.0, 101.8, 103.8}};
+      k[5][0] = breakOpen;
+      for(int i = 0; i < 6; i++)
+      {
+         SetCandle(c, i, k[i][0], k[i][1], k[i][2], k[i][3], flip);
+         if(i == 5 && !flip)
+         {
+            c.structure.recentBOSCount = 1;
+            c.structure.recentBOS[0].type = BREAK_BOS_BULLISH;
+            c.structure.recentBOS[0].time = c.marketData.previousCandle.time;
+            c.structure.recentBOS[0].brokenSwingPrice = 103.0;
+         }
+         if(i == 5 && flip)
+         {
+            c.structure.recentCHOCHCount = 1;
+            c.structure.recentCHOCH[0].type = BREAK_CHOCH_BEARISH;
+            c.structure.recentCHOCH[0].time = c.marketData.previousCandle.time;
+            c.structure.recentCHOCH[0].brokenSwingPrice = 97.0;
+         }
+         for(int tick = 0; tick < 5; tick++) engine.ProcessOrderBlocks(c);
+      }
+   }
+
+   static void NextCandle(COrderBlockEngine &engine, SMarketContext &c, int index, double low, double close)
+   {
+      SetCandle(c, index, 103.0, 104.5, low, close);
+      for(int tick = 0; tick < 5; tick++) engine.ProcessOrderBlocks(c);
+   }
+
+   static void TestOrderBlocks()
+   {
+      CEventBus bus;
+      CEventCounter created;
+      bus.Subscribe(EVENT_MKT_ZONE_CREATED, (IEventListener*)GetPointer(created));
+      static SMarketContext c;
+      COrderBlockEngine *engine = new COrderBlockEngine();
+      engine.Initialize(NULL, GetPointer(bus));
+      MakeBlock(engine, c, false);
+      // Largest body 1.9, average range before the move 5.0 / 3: 50 x 1.9 / 1.667 = 57
+      Check("34 A break marks the last opposite candle, once", BlockText(engine) + StringFormat(", events %d", created.count),
+            "standing 1, 99.4-101.2, candle 2, strength 57, fresh 100, visits 0 | found 1, used 0, broken 0, expired 0, events 1");
+
+      NextCandle(engine, c, 6, 102.0, 103.0);
+      NextCandle(engine, c, 7, 101.0, 103.0);
+      NextCandle(engine, c, 8, 101.1, 103.0);
+      Check("35 Staying inside for two candles is one visit", BlockText(engine),
+            "standing 1, 99.4-101.2, candle 2, strength 57, fresh 67, visits 1 | found 1, used 0, broken 0, expired 0");
+      NextCandle(engine, c, 9, 100.3, 103.0);
+      Check("36 Reaching the middle uses the block up", BlockText(engine), "standing 0, 0.0-0.0, candle -1, strength 0, fresh 0, visits 0 | found 1, used 1, broken 0, expired 0");
+      delete engine;
+
+      engine = new COrderBlockEngine();
+      MakeBlock(engine, c, false);
+      NextCandle(engine, c, 6, 99.0, 99.3);
+      Check("37 A close through breaks it, which is not the same as used", BlockText(engine), "standing 0, 0.0-0.0, candle -1, strength 0, fresh 0, visits 0 | found 1, used 0, broken 1, expired 0");
+      delete engine;
+
+      engine = new COrderBlockEngine();
+      MakeBlock(engine, c, false);
+      for(int i = 6; i < 11; i++)
+         NextCandle(engine, c, i, (i % 2 == 0) ? 101.0 : 102.0, 103.0);
+      Check("38 The third shallow visit ends it", BlockText(engine), "standing 0, 0.0-0.0, candle -1, strength 0, fresh 0, visits 0 | found 1, used 0, broken 0, expired 1");
+      delete engine;
+
+      engine = new COrderBlockEngine();
+      MakeBlock(engine, c, true);
+      Check("39 A falling CHOCH mirrors a rising BOS", BlockText(engine) + StringFormat(", bearish %d", (int)(engine.GetSnapshot().activeBlocks[0].direction == ORDERBLOCK_BEARISH)),
+            "standing 1, 98.8-100.6, candle 2, strength 57, fresh 100, visits 0 | found 1, used 0, broken 0, expired 0, bearish 1");
+      delete engine;
+
+      engine = new COrderBlockEngine();
+      MakeBlock(engine, c, false, 103.0); // Largest body is now 1.5: strength 45
+      Check("40 A weak move away makes no block", BlockText(engine), "standing 0, 0.0-0.0, candle -1, strength 0, fresh 0, visits 0 | found 0, used 0, broken 0, expired 0");
+      delete engine;
+   }
+
    /// @brief Uses the current chart. Skipped, not passed, when it has no history or price.
    static void TestDataOnChart()
    {
@@ -422,6 +616,8 @@ public:
       TestFeaturesAndDecision();
       TestContext();
       TestLiquidity();
+      TestFVG();
+      TestOrderBlocks();
       TestDataOnChart();
       Line(StringFormat("=== %d passed, %d failed ===", s_passed, s_failed));
 

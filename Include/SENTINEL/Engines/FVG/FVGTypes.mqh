@@ -39,10 +39,24 @@ struct SFairValueGap
    
    datetime            creationTime;
    
-   double              strength;          ///< 0.0 to 100.0%
-   double              confidence;        ///< 0.0 to 100.0%
-   double              freshness;         ///< 0.0 to 100.0%
+   double              strength;          ///< Gap size against the average candle range before it, 100 = one full candle or more
+   double              confidence;        ///< Always 0: nothing measures it yet
+   double              freshness;         ///< Part of the gap still unfilled, 0.0 to 100.0%
    double              fillPercentage;    ///< 0.0 to 100.0%
-   int                 touchCount;
+   int                 touchCount;        ///< Separate visits; staying inside for several candles is one visit
+   int                 ageCandles;        ///< Closed candles since the gap was completed
+   bool                isTouching;        ///< The newest closed candle reached into the gap
    ENUM_FVG_LIFECYCLE  lifecycleState;
+
+   void Reset()
+   {
+      ZeroMemory(this);
+      lifecycleState = FVG_STATE_INVALIDATED;
+   }
+
+   bool IsOpen() const
+   {
+      return (lifecycleState == FVG_STATE_CREATED || lifecycleState == FVG_STATE_VALIDATED ||
+              lifecycleState == FVG_STATE_ACTIVE || lifecycleState == FVG_STATE_PARTIALLY_FILLED);
+   }
 };

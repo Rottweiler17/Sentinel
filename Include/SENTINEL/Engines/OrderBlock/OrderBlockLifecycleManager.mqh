@@ -1,69 +1,47 @@
 //+------------------------------------------------------------------+
-//|                                    OrderBlockLifecycleManager.mqh |
+//|                                   OrderBlockLifecycleManager.mqh |
 //|                                                 Project SENTINEL |
 //+------------------------------------------------------------------+
 #property strict
 
-#include "../../Framework/Context/MarketContext.mqh"
+#include "../../Common/Types.mqh"
 #include "OrderBlockTypes.mqh"
 #include "OrderBlockConfiguration.mqh"
 
 /// @class COrderBlockLifecycleManager
-/// @brief Manages the validation, retests, mitigations, and expirations of tracked order blocks.
+/// @brief Applies one closed candle to a block: retests, mitigation, invalidation and expiry.
 class COrderBlockLifecycleManager
 {
 public:
-   static void UpdateLifecycle(const SMarketContext &context, const COrderBlockConfiguration &config, SOrderBlock &block)
+   static void UpdateLifecycle(const SBarData &candle, const COrderBlockConfiguration &config, SOrderBlock &block)
    {
-      if(block.isMitigated || block.lifecycleState == ORDERBLOCK_STATE_INVALIDATED)
+      if(!block.IsStanding())
          return;
 
-      double curPrice = context.marketData.bid;
-
-      // 1. Transition state from CREATED to ACTIVE
+      block.ageCandles++;
       if(block.lifecycleState == ORDERBLOCK_STATE_CREATED)
-      {
          block.lifecycleState = ORDERBLOCK_STATE_ACTIVE;
-      }
 
-      // 2. Retest and Mitigation Check
-      if(block.direction == ORDERBLOCK_BULLISH)
+      bool isBullish  = (block.direction == ORDERBLOCK_BULLISH);
+      bool isTouching = isBullish ? candle.low <= block.upperPrice : candle.high >= block.lowerPrice;
+      if(isTouching && !block.isTouching)
       {
-         if(curPrice <= block.upperPrice && curPrice >= block.lowerPrice)
-         {
-            block.retestCount++;
-            block.lifecycleState = ORDERBLOCK_STATE_RETESTED;
-            block.freshness     *= 0.7; // Freshness decays on retest
-         }
-         
-         // Mitigation condition: price breaks below the lower boundary of a demand block
-         if(curPrice < block.lowerPrice)
-         {
-            block.isMitigated    = true;
-            block.lifecycleState = ORDERBLOCK_STATE_MITIGATED;
-            block.freshness      = 0.0;
-         }
+         block.retestCount++;
+         block.freshness      = MathMax(0.0, 100.0 * (1.0 - (double)block.retestCount / config.RetestLimit()));
+         block.lifecycleState = ORDERBLOCK_STATE_RETESTED;
       }
-      else if(block.direction == ORDERBLOCK_BEARISH)
-      {
-         if(curPrice >= block.lowerPrice && curPrice <= block.upperPrice)
-         {
-            block.retestCount++;
-            block.lifecycleState = ORDERBLOCK_STATE_RETESTED;
-            block.freshness     *= 0.7;
-         }
-         
-         // Mitigation condition: price breaks above the upper boundary of a supply block
-         if(curPrice > block.upperPrice)
-         {
-            block.isMitigated    = true;
-            block.lifecycleState = ORDERBLOCK_STATE_MITIGATED;
-            block.freshness      = 0.0;
-         }
-      }
+      block.isTouching = isTouching;
 
-      // 3. Expiration Check (Limit retest counts)
-      if(block.retestCount >= config.RetestLimit())
+      if(isBullish ? candle.close < block.lowerPrice : candle.close > block.upperPrice)
+      {
+         block.lifecycleState = ORDERBLOCK_STATE_INVALIDATED; // Closed through: it did not hold
+      }
+      else if(isBullish ? candle.low <= block.midPrice : candle.high >= block.midPrice)
+      {
+         block.isMitigated    = true;
+         block.lifecycleState = ORDERBLOCK_STATE_MITIGATED;
+      }
+      else if(block.retestCount >= config.RetestLimit() || block.ageCandles >= config.MaxAgeCandles())
       {
          block.lifecycleState = ORDERBLOCK_STATE_EXPIRED;
       }

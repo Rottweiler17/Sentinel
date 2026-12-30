@@ -9,6 +9,8 @@
 #include "LayerManager.mqh"
 #include "ThemeManager.mqh"
 
+#define MAX_DRAWN_ZONES 10 ///< Newest order blocks and gaps shown at once, to keep the chart readable
+
 /// @class COverlayManager
 /// @brief Specific overlay renderer translating MarketContext snapshots into pooled chart objects.
 class COverlayManager
@@ -131,22 +133,28 @@ public:
       // 3. Order Block Layer (Bullish/Bearish OBs)
       if(layerManager.IsLayerVisible(LAYER_ORDER_BLOCKS))
       {
-         if(context.orderBlocks.activeBlocksCount > 0)
+         int shown = MathMin(context.orderBlocks.activeBlocksCount, MAX_DRAWN_ZONES);
+         for(int i = 0; i < shown; i++)
          {
-            int objIdx = pool.AcquireObject(LAYER_ORDER_BLOCKS, OBJ_RECTANGLE, "ActiveOB");
+            SOrderBlock block = context.orderBlocks.activeBlocks[i];
+            int objIdx = pool.AcquireObject(LAYER_ORDER_BLOCKS, OBJ_RECTANGLE, StringFormat("OB_%d", i));
             if(objIdx >= 0)
-               pool.SetObjectDetails(objIdx, now - 3600, lowPrice - 5.0*_Point, now, lowPrice + 5.0*_Point, palette.bullish, 1, "Active OB");
+               pool.SetObjectDetails(objIdx, block.creationTime, block.upperPrice, now, block.lowerPrice,
+                                     (block.direction == ORDERBLOCK_BULLISH ? palette.bullish : palette.bearish), 2, "Order Block");
          }
       }
 
       // 4. Fair Value Gap Layer (FVG)
       if(layerManager.IsLayerVisible(LAYER_FVG))
       {
-         if(context.fairValueGaps.activeGapsCount > 0)
+         int shown = MathMin(context.fairValueGaps.activeGapsCount, MAX_DRAWN_ZONES);
+         for(int i = 0; i < shown; i++)
          {
-            int objIdx = pool.AcquireObject(LAYER_FVG, OBJ_RECTANGLE, "ActiveFVG");
+            SFairValueGap gap = context.fairValueGaps.activeGaps[i];
+            int objIdx = pool.AcquireObject(LAYER_FVG, OBJ_RECTANGLE, StringFormat("FVG_%d", i));
             if(objIdx >= 0)
-               pool.SetObjectDetails(objIdx, now - 1800, closePrice - 2.0*_Point, now, closePrice + 2.0*_Point, palette.activeZone, 1, "Active FVG");
+               pool.SetObjectDetails(objIdx, gap.creationTime, gap.upperPrice, now, gap.lowerPrice,
+                                     (gap.direction == FVG_BULLISH ? palette.bullish : palette.bearish), 1, "Fair Value Gap");
          }
       }
 

@@ -1,64 +1,63 @@
 //+------------------------------------------------------------------+
-//|                                          OrderBlockDetector.mqh |
+//|                                           OrderBlockDetector.mqh |
 //|                                                 Project SENTINEL |
 //+------------------------------------------------------------------+
 #property strict
 
 #include "OrderBlockTypes.mqh"
-#include "OrderBlockConfiguration.mqh"
-#include "../../Framework/Context/MarketContext.mqh"
+#include "../../Data/ClosedCandleFeed.mqh"
+
+#define ORDERBLOCK_AVERAGE_CANDLES 20
 
 /// @class COrderBlockDetector
-/// @brief Discovers high-probability Order Blocks based on market structure breaks & volume validation.
+/// @brief Finds the candle a structure break started from.
 class COrderBlockDetector
 {
 private:
    static ulong m_idSeq;
 
 public:
-   /// @brief Scans MarketContext for new Order Block formations.
-   static bool Detect(const SMarketContext &context,
-                      const COrderBlockConfiguration &config,
-                      SOrderBlock &outBlock)
+   /// @brief Bullish: the last down candle before price turned up from the lowest point between the broken high and the break.
+   ///        Bearish is the mirror image.
+   /// @param candles Closed candles, oldest first. The last one made the break.
+   /// @param swingPrice Price of the swing that was broken.
+   static bool Detect(const SBarData &candles[], bool isBullish, double swingPrice, double point, SOrderBlock &outBlock)
    {
-      // Safe fallback checks
-      if(context.structure.latestSwingHigh.price <= 0.0) return false;
+      int breakIndex = ArraySize(candles) - 1;
+      int swing = breakIndex - 1;
+      while(swing >= 0 && MathAbs((isBullish ? candles[swing].high : candles[swing].low) - swingPrice) > point / 2.0)
+         swing--;
+      if(swing < 0)
+         return false; // The broken swing is older than the stored candles
 
-      // Detect potential block when a Structure event (like BOS) occurs with high volume confirmation
-      if(context.structure.latestBOS.type != BREAK_NONE && context.volume.volumeState == VOLUME_STATE_SPIKE)
-      {
-         m_idSeq++;
-         outBlock.id = m_idSeq;
-         outBlock.creationTime = context.marketData.time;
-         outBlock.lifecycleState = ORDERBLOCK_STATE_CREATED;
-         outBlock.retestCount = 0;
-         outBlock.isMitigated = false;
+      int turn = swing;
+      for(int i = swing + 1; i < breakIndex; i++)
+         if(isBullish ? candles[i].low <= candles[turn].low : candles[i].high >= candles[turn].high)
+            turn = i;
 
-         if(context.structure.latestBOS.type == BREAK_BOS_BULLISH) // Bullish BOS -> Bullish OB (demand zone)
-         {
-            outBlock.direction  = ORDERBLOCK_BULLISH;
-            outBlock.lowerPrice = context.structure.latestSwingLow.price;
-            outBlock.upperPrice = outBlock.lowerPrice + (context.marketData.spread * 5.0);
-            outBlock.midPrice   = (outBlock.lowerPrice + outBlock.upperPrice) / 2.0;
-            outBlock.strength   = context.structure.trendStrength;
-            outBlock.confidence = context.features.buyingPressure.confidence;
-            outBlock.freshness  = 100.0;
-            return true;
-         }
-         else if(context.structure.latestBOS.type == BREAK_BOS_BEARISH) // Bearish BOS -> Bearish OB (supply zone)
-         {
-            outBlock.direction  = ORDERBLOCK_BEARISH;
-            outBlock.upperPrice = context.structure.latestSwingHigh.price;
-            outBlock.lowerPrice = outBlock.upperPrice - (context.marketData.spread * 5.0);
-            outBlock.midPrice   = (outBlock.lowerPrice + outBlock.upperPrice) / 2.0;
-            outBlock.strength   = context.structure.trendStrength;
-            outBlock.confidence = context.features.sellingPressure.confidence;
-            outBlock.freshness  = 100.0;
-            return true;
-         }
-      }
+      int origin = turn;
+      while(origin >= swing && (isBullish ? candles[origin].close >= candles[origin].open : candles[origin].close <= candles[origin].open))
+         origin--;
+      if(origin < swing)
+         return false;
 
-      return false;
+      double largestBody = 0.0;
+      for(int i = origin + 1; i <= breakIndex; i++)
+         largestBody = MathMax(largestBody, isBullish ? candles[i].close - candles[i].open : candles[i].open - candles[i].close);
+      double averageRange = CClosedCandleFeed::AverageRange(candles, origin, ORDERBLOCK_AVERAGE_CANDLES);
+
+      // The block reaches to the turning point even when a later candle made it
+      outBlock.Reset();
+      outBlock.id             = ++m_idSeq;
+      outBlock.direction      = isBullish ? ORDERBLOCK_BULLISH : ORDERBLOCK_BEARISH;
+      outBlock.creationTime   = candles[origin].time;
+      outBlock.upperPrice     = isBullish ? candles[origin].high : candles[turn].high;
+      outBlock.lowerPrice     = isBullish ? candles[turn].low : candles[origin].low;
+      outBlock.midPrice       = (outBlock.lowerPrice + outBlock.upperPrice) / 2.0;
+      outBlock.strength       = (averageRange > 0.0) ? MathMin(100.0, 50.0 * largestBody / averageRange) : 0.0;
+      outBlock.freshness      = 100.0;
+      outBlock.lifecycleState = ORDERBLOCK_STATE_CREATED;
+      return true;
    }
 };
 

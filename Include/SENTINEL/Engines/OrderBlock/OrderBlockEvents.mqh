@@ -15,7 +15,7 @@ public:
    static SSentinelEvent CreateCreatedEvent(const SOrderBlock &block, datetime timeVal)
    {
       SSentinelEvent event;
-      event.type       = EVENT_MKT_REGIME_CHANGE; // Map to regime category
+      event.type       = EVENT_MKT_ZONE_CREATED;
       event.timestamp  = timeVal;
       event.timeframe  = PERIOD_CURRENT;
       event.priceValue = block.midPrice;

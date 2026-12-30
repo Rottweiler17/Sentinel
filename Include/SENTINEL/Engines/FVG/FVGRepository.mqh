@@ -9,7 +9,7 @@
 #define FVG_REPO_CAPACITY 100
 
 /// @class CFVGRepository
-/// @brief Repository storing, finding, and updating active and filled FVGs.
+/// @brief Holds the open gaps, oldest first.
 class CFVGRepository
 {
 private:
@@ -26,27 +26,33 @@ public:
    {
       m_count = 0;
       for(int i = 0; i < FVG_REPO_CAPACITY; i++)
-      {
-         m_gaps[i].id = 0;
-         m_gaps[i].upperPrice = 0.0;
-         m_gaps[i].lowerPrice = 0.0;
-      }
+         m_gaps[i].Reset();
    }
 
-   bool Add(const SFairValueGap &gap)
+   /// @brief Adds at the end. When full, the oldest entry makes room.
+   void Add(const SFairValueGap &gap)
    {
-      if(m_count >= FVG_REPO_CAPACITY) return false;
+      if(m_count >= FVG_REPO_CAPACITY)
+         RemoveAt(0);
       m_gaps[m_count] = gap;
       m_count++;
-      return true;
+   }
+
+   void RemoveAt(int index)
+   {
+      if(index < 0 || index >= m_count) return;
+      for(int i = index + 1; i < m_count; i++)
+         m_gaps[i - 1] = m_gaps[i];
+      m_count--;
+      m_gaps[m_count].Reset();
    }
 
    int Count() const { return m_count; }
 
-   bool Get(int index, SFairValueGap &outGap) const
+   bool Get(int index, SFairValueGap &out) const
    {
       if(index < 0 || index >= m_count) return false;
-      outGap = m_gaps[index];
+      out = m_gaps[index];
       return true;
    }
 

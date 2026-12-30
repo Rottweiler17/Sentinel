@@ -1,19 +1,19 @@
 //+------------------------------------------------------------------+
-//|                                           OrderBlockRepository.mqh |
+//|                                         OrderBlockRepository.mqh |
 //|                                                 Project SENTINEL |
 //+------------------------------------------------------------------+
 #property strict
 
 #include "OrderBlockTypes.mqh"
 
-#define REPO_CAPACITY 100
+#define ORDERBLOCK_REPO_CAPACITY 100
 
 /// @class COrderBlockRepository
-/// @brief Repository storing, finding, and updating active and mitigated order blocks.
+/// @brief Holds the standing order blocks, oldest first.
 class COrderBlockRepository
 {
 private:
-   SOrderBlock m_blocks[REPO_CAPACITY];
+   SOrderBlock m_blocks[ORDERBLOCK_REPO_CAPACITY];
    int         m_count;
 
 public:
@@ -25,28 +25,43 @@ public:
    void Clear()
    {
       m_count = 0;
-      for(int i = 0; i < REPO_CAPACITY; i++)
-      {
-         m_blocks[i].id = 0;
-         m_blocks[i].upperPrice = 0.0;
-         m_blocks[i].lowerPrice = 0.0;
-      }
+      for(int i = 0; i < ORDERBLOCK_REPO_CAPACITY; i++)
+         m_blocks[i].Reset();
    }
 
-   bool Add(const SOrderBlock &block)
+   /// @brief Adds at the end. When full, the oldest entry makes room.
+   void Add(const SOrderBlock &block)
    {
-      if(m_count >= REPO_CAPACITY) return false;
+      if(m_count >= ORDERBLOCK_REPO_CAPACITY)
+         RemoveAt(0);
       m_blocks[m_count] = block;
       m_count++;
-      return true;
+   }
+
+   void RemoveAt(int index)
+   {
+      if(index < 0 || index >= m_count) return;
+      for(int i = index + 1; i < m_count; i++)
+         m_blocks[i - 1] = m_blocks[i];
+      m_count--;
+      m_blocks[m_count].Reset();
+   }
+
+   /// @brief True if this candle already made a block. Two breaks can start from the same candle.
+   bool Contains(datetime creationTime, ENUM_ORDERBLOCK_DIRECTION direction) const
+   {
+      for(int i = 0; i < m_count; i++)
+         if(m_blocks[i].creationTime == creationTime && m_blocks[i].direction == direction)
+            return true;
+      return false;
    }
 
    int Count() const { return m_count; }
 
-   bool Get(int index, SOrderBlock &outBlock) const
+   bool Get(int index, SOrderBlock &out) const
    {
       if(index < 0 || index >= m_count) return false;
-      outBlock = m_blocks[index];
+      out = m_blocks[index];
       return true;
    }
 

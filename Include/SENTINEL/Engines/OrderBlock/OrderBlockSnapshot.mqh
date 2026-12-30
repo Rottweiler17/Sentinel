@@ -18,7 +18,7 @@ struct SOrderBlockSnapshot
    ulong             sequenceNumber;
 
    // Block Array
-   SOrderBlock       activeBlocks[MAX_ACTIVE_ORDERBLOCKS];
+   SOrderBlock       activeBlocks[MAX_ACTIVE_ORDERBLOCKS]; ///< Newest first
    int               activeBlocksCount;
    datetime          timestamp;
 
@@ -33,18 +33,7 @@ struct SOrderBlockSnapshot
 
       for(int i = 0; i < MAX_ACTIVE_ORDERBLOCKS; i++)
       {
-         activeBlocks[i].id             = 0;
-         activeBlocks[i].direction      = ORDERBLOCK_BULLISH;
-         activeBlocks[i].creationTime   = 0;
-         activeBlocks[i].upperPrice     = 0.0;
-         activeBlocks[i].lowerPrice     = 0.0;
-         activeBlocks[i].midPrice       = 0.0;
-         activeBlocks[i].strength       = 0.0;
-         activeBlocks[i].confidence     = 0.0;
-         activeBlocks[i].freshness      = 0.0;
-         activeBlocks[i].retestCount    = 0;
-         activeBlocks[i].isMitigated    = false;
-         activeBlocks[i].lifecycleState = ORDERBLOCK_STATE_INVALIDATED;
+         activeBlocks[i].Reset();
       }
    }
 };

@@ -269,6 +269,22 @@ This log persistently records all user questions, technical discussions, archite
 
 ---
 
+### Order Blocks and FVG Repaired (Dec 29, 2026)
+- **Owner request**: Asked whether Sentinel generates signals now (it does not), then "Start the repair".
+- **Bugs found**: Order blocks needed a volume state the app never sets, used spread in points as a price, and had no origin candle. FVG had no history at start-up, stopped at 100 gaps and counted ticks as visits. Both drawings were placeholders.
+- **Implemented**: Both engines work on closed candles with history replay, clear end states and real drawings. Rules and results are in the audit document.
+- **File added**: `Include/SENTINEL/Data/ClosedCandleFeed.mqh` (hands both engines the candles they have not seen).
+- **Files modified**: 9 in `Engines/FVG`, 9 in `Engines/OrderBlock`, `OverlayManager.mqh`, `PipelineValidationTest.mqh`.
+- **Decisions**: A strong move away replaces the volume spike as proof of an order block. "Used" and "broken" blocks are counted separately. Both engines now publish `EVENT_MKT_ZONE_CREATED` instead of the regime event.
+- **Tests performed** (isolated MT5, no account): Structure 23 of 23, modules 46 of 46. Independent Python check had 0 differences on 16,287 real XAUUSD M5 candles. The app drew every zone at the engine's prices and left nothing behind when removed.
+- **Compilation**: All 16 engines and modules, the app and both test scripts have 0 errors. 18 old test files still fail.
+- **Installed in MT5** (owner approved, Dec 29): terminal `056E42FA...`, app and both test scripts compiled with 0 errors. Previous version backed up to `D:\Trading\Sentinel_MT5_Backup_2026-12-29` (275 files, verified).
+- **Not performed**: Strategy Tester.
+- **Result on direction**: 47% to 49% right after one hour, no better than a coin flip.
+- **Next recommended task**: Test direction properly on more history before any signal is built.
+
+---
+
 ## Future Action Items & Developer Testing Protocol
 - **Official Developer Environment Established**: All future framework testing, snapshot validation, and empirical analysis on XAUUSD historical data will be performed through `Apps/SentinelDeveloper/SentinelDeveloper.mq5`.
 - Continue logging all user questions and feature requests in this file.
