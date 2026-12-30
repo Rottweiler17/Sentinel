@@ -42,7 +42,7 @@ public:
       SSentinelAppPerformanceMetrics perf = appEngine.GetPerformanceMetrics();
       SVisualizationSnapshot visSnap = appEngine.GetVisualizationSnapshot();
 
-      string panelContent = CSentinelAppMenu::FormatDeveloperPanel(context, appEngine.GetActivity(), perf, visSnap);
+      string panelContent = CSentinelAppMenu::FormatDeveloperPanel(context, appEngine.GetActivity(), appEngine.GetICTChecklist(), perf, visSnap);
       Print(panelContent);
 
       // 5. Demonstrate OnDeinit() Shutdown

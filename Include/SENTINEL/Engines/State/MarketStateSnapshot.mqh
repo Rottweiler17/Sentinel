@@ -17,9 +17,9 @@ struct SMarketStateSnapshot
 
    // Market State Details
    ENUM_MARKET_ENVIRONMENT_STATE currentState;
-   double                        confidence;        ///< Score 0.0 to 100.0%
    double                        strength;          ///< Score 0.0 to 100.0%
    ENUM_VOLATILITY_RATING        volatilityRating;
+   double                        rangeRatio;        ///< Recent candle range / usual range, 1.0 = usual, 0 = not known
    double                        trendRating;       ///< Trend intensity metric (-100.0 bearish to +100.0 bullish)
    bool                          isTransitioning;
    datetime                      timestamp;
@@ -31,9 +31,9 @@ struct SMarketStateSnapshot
       parentId         = 0;
       sequenceNumber   = 0;
       currentState     = STATE_ENV_UNKNOWN;
-      confidence       = 0.0;
       strength         = 0.0;
       volatilityRating = VOLATILITY_NORMAL;
+      rangeRatio       = 0.0;
       trendRating      = 0.0;
       isTransitioning  = false;
       timestamp        = 0;

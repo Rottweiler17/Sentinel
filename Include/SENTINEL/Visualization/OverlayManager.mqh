@@ -22,15 +22,9 @@ public:
                               const SColorPalette &palette,
                               CObjectPoolRenderer &pool)
    {
-      datetime now = context.timestamp;
+      datetime now = context.marketData.currentCandle.time; // Open time, so lines move once per candle and not on every tick
+      if(now == 0) now = context.timestamp;
       if(now == 0) now = TimeCurrent();
-
-      double highPrice  = context.marketData.currentCandle.high;
-      double lowPrice   = context.marketData.currentCandle.low;
-      double closePrice = context.marketData.currentCandle.close;
-
-      if(highPrice == 0.0) highPrice = context.marketData.bid + 10.0 * _Point;
-      if(lowPrice == 0.0)  lowPrice  = context.marketData.bid - 10.0 * _Point;
 
       // 1. Structure Layer (Swing Highs/Lows, BOS/CHOCH)
       if(layerManager.IsLayerVisible(LAYER_STRUCTURE))
@@ -164,14 +158,36 @@ public:
 
       // 6. Session Layer
       if(layerManager.IsLayerVisible(LAYER_SESSIONS))
-      {
-         int objIdx = pool.AcquireObject(LAYER_SESSIONS, OBJ_VLINE, "SessionStart");
-         if(objIdx >= 0)
-            pool.SetObjectDetails(objIdx, now - 7200, 0.0, 0, 0.0, palette.textSecondary, 1, "Session Boundary");
-      }
+         DrawSession(context.session, now, palette, pool);
    }
 
 private:
+   /// @brief Start of the running session, and the previous day's high and low.
+   static void DrawSession(const SSessionSnapshot &session, datetime now, const SColorPalette &palette, CObjectPoolRenderer &pool)
+   {
+      if(session.sessionOpenTime > 0)
+      {
+         int start = pool.AcquireObject(LAYER_SESSIONS, OBJ_VLINE, "SessionStart");
+         if(start >= 0)
+            pool.SetObjectDetails(start, session.sessionOpenTime, 0.0, 0, 0.0, palette.textSecondary, 1, "Session start", STYLE_DOT);
+      }
+
+      datetime dayStart = now - now % 86400;
+      DrawDayLevel(dayStart, now, session.referenceLevels.prevDayHigh, "Previous day high", palette, pool);
+      DrawDayLevel(dayStart, now, session.referenceLevels.prevDayLow, "Previous day low", palette, pool);
+   }
+
+   static void DrawDayLevel(datetime from, datetime to, double price, string name, const SColorPalette &palette, CObjectPoolRenderer &pool)
+   {
+      if(price <= 0.0) return;
+      int line = pool.AcquireObject(LAYER_SESSIONS, OBJ_TREND, name);
+      if(line >= 0)
+         pool.SetObjectDetails(line, from, price, to, price, palette.textSecondary, 1, "", STYLE_DASH);
+      int label = pool.AcquireObject(LAYER_SESSIONS, OBJ_TEXT, name + "Label");
+      if(label >= 0)
+         pool.SetObjectDetails(label, to, price, 0, 0.0, palette.textSecondary, 1, " " + name);
+   }
+
    static void DrawDealingRange(const SDealingRange &range, datetime now, const SColorPalette &palette, CObjectPoolRenderer &pool)
    {
       double middle = range.Equilibrium();

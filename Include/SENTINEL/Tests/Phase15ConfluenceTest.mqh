@@ -133,7 +133,9 @@ private:
       context.timestamp = TimeCurrent();
 
       context.structure.externalTrend = TREND_BULLISH;
+      context.structure.trendStrength = 70.0;
       context.liquidity.sweepDirection = SWEEP_BULLISH;
+      context.liquidity.sweepStrength = 60.0;
 
       SConfluenceSnapshot snapshot;
       bool success = engine.Evaluate(context, snapshot);

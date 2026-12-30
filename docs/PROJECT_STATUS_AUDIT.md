@@ -15,7 +15,7 @@ The findings below describe commit `ad43386`. These have since been fixed in the
 | Misleading quality percentage | Removed; the panel shows real totals |
 | Missing `previousCandle`, `point`, symbol, timeframe, tick volume | Filled in |
 
-**Still open:** V2-V6, `trendStrength`, and everything in section 5. Order Blocks and FVG were repaired later (see below).
+Sections 2 to 9 are the original audit and are kept as a record. Everything they list has since been repaired, except the limits under [Known limits](#known-limits-2026-12-30).
 
 **Checked on real XAUUSD prices** (81,434 M1 candles, 1 Oct to 21 Dec 2026, offline MT5):
 
@@ -229,6 +229,42 @@ It describes where price is. No score, activity level or other engine uses it, a
 | 21 simulated reloads, 14,187 candles compared | 0 differences |
 
 ICT rules differ between teachers. These are common choices made for this project, not market facts.
+
+### App, Session, Market State, Confluence and ICT (2026-12-30)
+
+| Finding | Now |
+|---|---|
+| V2 session drawing at a made-up time | Real session start, plus the previous day's high and low. Key `E` |
+| V3 startup log always "[OK]" | Real result and measured time per engine. A failed engine stops the app |
+| V4 clicking a candle showed nothing | The panel shows its prices and the marks on it. Click it again to close |
+| V5 replay controller did nothing | Removed. An indicator cannot pause or speed up MT5; the Strategy Tester's own visual mode does that |
+| V6 invented FPS and memory | Removed. Tick time, drawing time, slowest tick and memory are measured |
+| Panel stayed after removal | Cleared |
+| Previous day, week and month from ticks since loading | Read from MT5's own daily, weekly and monthly candles. 0 means not known yet |
+| "Volatility" from spread | Average range of the last 14 closed candles against the last 100 |
+| Market State confidence fixed at 85 | Removed, nothing measured it |
+| Confluence: London, New York and high volume always bullish | They have no direction, so they no longer count |
+| Confluence: one trend counted three times | Market State and Order Flow are worked out from the structure trend, so only Structure counts |
+| Confluence: fixed confidence numbers | Trend strength, sweep strength, or how clear the majority of blocks or gaps is |
+| ICT checklist never ran | Runs on each tick and is shown in the panel |
+| ICT "structure shift" passed for any trend | Needs a CHOCH that no BOS has followed yet |
+| ICT counted zones of the opposite direction | Only those that match the trend |
+| ICT overlap session counted as closed | Counts as London and New York |
+| ICT "decision score" repeated the confluence | Replaced by: price is on the discount side of a rising range, or the premium side of a falling one |
+| Event queue delivered only the newest event | Delivers all, oldest first (unused by the app) |
+
+- **Found by the real timings:** 17.3 of 17.5 ms per tick went into redrawing 87 objects that had not moved. Only changed objects are sent now: 0.75 ms. One measurement each, offline chart, all layers on.
+- **Volatility limits:** HIGH from 1.5 and LOW up to 0.5 were already in the settings. On gold from July 2021 on, that marks 10.9% and 7.9% of M5 candles, 10.1% and 3.0% on M15.
+- **The checklist is a description.** None of the 54 direction ideas tested so far passed, so "7 of 8 present" says nothing about where price goes.
+- **Tests:** 45 of 45 targets compile, structure 23 of 23, modules 76 of 76 (59 to 70 are new), framework 19 of 19. App checked on M5 and H1: levels equal MT5's, click, key `E`, and removal.
+
+### Known limits (2026-12-30)
+
+- **Order Flow** is an estimate from the trend and volume spikes. MT5 candles do not separate buying from selling, so it adds no independent information.
+- **Volume profile** (POC, VAH, VAL) is not built.
+- **Session hours** assume broker time GMT+2, or GMT+3 in the US summer.
+- **Feature confidence** values in `FeatureExtractor.mqh` are still fixed numbers. The app does not use them.
+- **After a reload**, older order blocks and liquidity levels are not all rebuilt (see those sections).
 
 ### Structure rules now implemented
 1. Only closed candles are used. History and live candles go through the same code.

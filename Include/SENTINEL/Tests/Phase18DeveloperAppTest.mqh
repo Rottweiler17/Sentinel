@@ -19,7 +19,6 @@ public:
       pass &= TestSubsystemInitialization();
       pass &= TestTickCycleExecution();
       pass &= TestPerformanceTracker();
-      pass &= TestReplayController();
       pass &= TestShutdownCleanup();
 
       if(pass)
@@ -77,22 +76,6 @@ private:
       }
 
       Print("  [PASS] TestPerformanceTracker Passed!");
-      return true;
-   }
-
-   static bool TestReplayController()
-   {
-      CSentinelAppReplayController replay;
-      replay.Initialize();
-      replay.SetSpeedMultiplier(10);
-
-      if(replay.GetSpeedMultiplier() != 10)
-      {
-         Print("  [FAIL] TestReplayController: Replay speed multiplier mismatch");
-         return false;
-      }
-
-      Print("  [PASS] TestReplayController Passed!");
       return true;
    }
 

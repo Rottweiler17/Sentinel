@@ -11,13 +11,13 @@
 #include "SentinelAppEngine.mqh"
 #include "../../Include/SENTINEL/Framework/Decisions/ActivityAlert.mqh"
 
-// Developer Control Panel Layer Toggles (Sprint 1: Structure Only)
+// Layers shown at start
 input bool InpShowStructure   = true;  // [X] Show Market Structure Layer (Swings, BOS, CHOCH)
 input bool InpShowLiquidity   = false; // [ ] Show Liquidity Layer
 input bool InpShowOrderBlocks = false; // [ ] Show Order Blocks Layer
 input bool InpShowFVG         = false; // [ ] Show Fair Value Gap Layer
 input bool InpShowDealingRange = false; // [ ] Show Dealing Range Layer (premium, discount, OTE)
-input bool InpShowSessions    = false; // [ ] Show Session Layer
+input bool InpShowSessions    = false; // [ ] Show Session Layer (session start, previous day high and low)
 
 input bool InpAlertOnActive    = true; // Pop-up when gold turns ACTIVE (M5 and M15 only)
 input int  InpAlertWaitMinutes = 60;   // Minutes to wait before the next pop-up
@@ -55,7 +55,7 @@ int OnInit()
    g_alertEnabled = InpAlertOnActive && CActivityGuide::IsSupportedTimeframe((ENUM_TIMEFRAMES)_Period) && CActivityGuide::IsSupportedSymbol(_Symbol);
    Print("[SENTINEL-INIT] Activity alert is ", (g_alertEnabled ? "ON" : "OFF"));
 
-   Print("[SENTINEL-INIT] SentinelDeveloper Application Ready and Active (Sprint 1: Structure).");
+   Print("[SENTINEL-INIT] SentinelDeveloper Application Ready.");
    return(INIT_SUCCEEDED);
 }
 
@@ -66,6 +66,7 @@ void OnDeinit(const int reason)
 {
    EventKillTimer();
    g_appEngine.Shutdown();
+   Comment(""); // Removes the panel
    Print("[SENTINEL-RUN] SentinelDeveloper Application Deinitialized cleanly.");
 }
 
@@ -115,7 +116,7 @@ void OnTimer()
    SSentinelAppPerformanceMetrics perf = g_appEngine.GetPerformanceMetrics();
    SVisualizationSnapshot visSnap = g_appEngine.GetVisualizationSnapshot();
 
-   string panelText = CSentinelAppMenu::FormatDeveloperPanel(context, g_appEngine.GetActivity(), perf, visSnap);
+   string panelText = CSentinelAppMenu::FormatDeveloperPanel(context, g_appEngine.GetActivity(), g_appEngine.GetICTChecklist(), perf, visSnap);
    Comment(panelText);
 }
 //+------------------------------------------------------------------+

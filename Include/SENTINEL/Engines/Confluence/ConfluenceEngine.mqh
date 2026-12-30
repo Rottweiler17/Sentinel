@@ -58,19 +58,6 @@ public:
       // Record statistics
       m_stats.RecordEvaluation(snapshot.overallConfluenceScore, snapshot.alignmentScore, snapshot.conflictScore);
 
-      // Detect event triggers
-      if(MathAbs(snapshot.alignmentScore - m_currentSnapshot.alignmentScore) >= 0.15)
-      {
-         SSentinelEvent alignEvt = CConfluenceEvents::CreateAlignmentChangedEvent(snapshot, snapshot.timestamp);
-         // Event notification generated
-      }
-
-      if(MathAbs(snapshot.conflictScore - m_currentSnapshot.conflictScore) >= 0.15)
-      {
-         SSentinelEvent conflictEvt = CConfluenceEvents::CreateConflictChangedEvent(snapshot, snapshot.timestamp);
-         // Event notification generated
-      }
-
       m_currentSnapshot = snapshot;
       outSnapshot = snapshot;
       return true;

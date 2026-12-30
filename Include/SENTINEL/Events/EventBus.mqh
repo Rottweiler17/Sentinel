@@ -47,19 +47,12 @@ public:
       return m_queue.Enqueue(event);
    }
 
-   /// @brief Flushes and dispatches all queued events.
+   /// @brief Dispatches the queued events, oldest first. Events queued meanwhile wait for the next call.
    void ProcessQueue()
    {
       SSentinelEvent event;
-      while(!m_queue.IsEmpty())
-      {
-         if(m_queue.Peek(0, event))
-         {
-            m_subManager.DispatchToSubscribers(event);
-         }
-         // Clear flushed items from queue
-         m_queue.Clear();
-      }
+      for(int pending = m_queue.Size(); pending > 0 && m_queue.Dequeue(event); pending--)
+         m_subManager.DispatchToSubscribers(event);
    }
 
    /// @brief Returns total active subscriptions.

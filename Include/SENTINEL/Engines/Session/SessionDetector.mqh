@@ -63,4 +63,42 @@ public:
 
       return SESSION_MKT_UNKNOWN;
    }
+
+   /// @brief Hour the session running at `timeVal` began, 0 outside all sessions.
+   static datetime SessionStart(datetime timeVal, const CSessionConfiguration &config)
+   {
+      ENUM_MARKET_SESSION session = DetectSession(timeVal, config);
+      if(session == SESSION_MKT_UNKNOWN) return 0;
+
+      datetime hour = timeVal - timeVal % 3600;
+      for(int i = 0; i < 23 && DetectSession(hour - 3600, config) == session; i++)
+         hour -= 3600;
+      return hour;
+   }
+
+   /// @brief Hour the session running at `timeVal` ends, 0 outside all sessions.
+   static datetime SessionEnd(datetime timeVal, const CSessionConfiguration &config)
+   {
+      ENUM_MARKET_SESSION session = DetectSession(timeVal, config);
+      if(session == SESSION_MKT_UNKNOWN) return 0;
+
+      datetime hour = timeVal - timeVal % 3600 + 3600;
+      for(int i = 0; i < 23 && DetectSession(hour, config) == session; i++)
+         hour += 3600;
+      return hour;
+   }
+
+   static string SessionName(ENUM_MARKET_SESSION session)
+   {
+      switch(session)
+      {
+         case SESSION_MKT_ASIAN:            return "Asian";
+         case SESSION_MKT_LONDON:           return "London";
+         case SESSION_MKT_NEWYORK:          return "New York";
+         case SESSION_MKT_SYDNEY:           return "Sydney";
+         case SESSION_MKT_OVERLAP_LDN_NY:   return "London + New York";
+         case SESSION_MKT_OVERLAP_ASIA_LDN: return "Asian + London";
+      }
+      return "None";
+   }
 };

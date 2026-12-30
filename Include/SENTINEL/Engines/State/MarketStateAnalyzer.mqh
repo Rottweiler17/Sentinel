@@ -9,22 +9,17 @@
 #include "MarketStateConfiguration.mqh"
 
 /// @class CMarketStateAnalyzer
-/// @brief Performs analytical evaluation of volatility ratings and trend metrics from context snapshots.
+/// @brief Rates volatility and trend.
 class CMarketStateAnalyzer
 {
 public:
-   /// @brief Analyzes current volatility tier.
-   static ENUM_VOLATILITY_RATING AnalyzeVolatility(const SMarketContext &context, const CMarketStateConfiguration &config)
+   /// @brief Rates how large recent candles are.
+   /// @param rangeRatio Recent average candle range divided by the usual one, 0 when not known
+   static ENUM_VOLATILITY_RATING AnalyzeVolatility(double rangeRatio, const CMarketStateConfiguration &config)
    {
-      double curSpread = context.marketData.spread;
-      if(curSpread <= 0.0) return VOLATILITY_NORMAL;
-
-      double thresholdMultiplier = curSpread / 10.0; // Normalized spread
-      if(thresholdMultiplier >= config.HighVolatilityThreshold())
-         return VOLATILITY_HIGH;
-      if(thresholdMultiplier <= config.LowVolatilityThreshold())
-         return VOLATILITY_LOW;
-
+      if(rangeRatio <= 0.0)                              return VOLATILITY_NORMAL;
+      if(rangeRatio >= config.HighVolatilityThreshold()) return VOLATILITY_HIGH;
+      if(rangeRatio <= config.LowVolatilityThreshold())  return VOLATILITY_LOW;
       return VOLATILITY_NORMAL;
    }
 

@@ -17,7 +17,7 @@ private:
    SRenderObject m_pool[MAX_OBJECT_POOL_SIZE];
    int           m_activeCount;
    long          m_chartId;
-   string        m_drawnNames[];   ///< Objects put on the chart by the previous flush
+   SRenderObject m_drawn[];        ///< Objects put on the chart by the previous flush
 
    bool IsActiveName(const string name, int likelyIndex) const
    {
@@ -87,21 +87,24 @@ public:
       return true;
    }
 
-   /// @brief Flushes pooled objects onto the chart and removes those no longer in use.
+   /// @brief Sends new and changed objects to the chart and removes those no longer in use. Chart calls are slow, so unchanged ones are skipped.
    void Flush()
    {
-      for(int d = 0; d < ArraySize(m_drawnNames); d++)
+      int drawnCount = ArraySize(m_drawn);
+      for(int d = 0; d < drawnCount; d++)
       {
-         if(!IsActiveName(m_drawnNames[d], d))
-            CChartObjectManager::DeleteObject(m_chartId, m_drawnNames[d]);
+         if(!IsActiveName(m_drawn[d].name, d))
+            CChartObjectManager::DeleteObject(m_chartId, m_drawn[d].name);
       }
 
-      ArrayResize(m_drawnNames, m_activeCount, MAX_OBJECT_POOL_SIZE);
+      ArrayResize(m_drawn, m_activeCount, MAX_OBJECT_POOL_SIZE);
       for(int i = 0; i < m_activeCount; i++)
       {
-         m_drawnNames[i] = m_pool[i].name;
-         if(m_pool[i].active)
-            CChartObjectManager::RenderObject(m_chartId, m_pool[i]);
+         if(i < drawnCount && m_drawn[i].IsSame(m_pool[i]))
+            continue;
+         m_drawn[i] = m_pool[i];
+         if(!CChartObjectManager::RenderObject(m_chartId, m_pool[i]))
+            m_drawn[i].Reset(); // Not on the chart, so try again next time
       }
    }
 
@@ -109,7 +112,7 @@ public:
    void Purge()
    {
       CChartObjectManager::PurgeAll(m_chartId);
-      ArrayResize(m_drawnNames, 0);
+      ArrayResize(m_drawn, 0);
       ClearPool();
    }
 

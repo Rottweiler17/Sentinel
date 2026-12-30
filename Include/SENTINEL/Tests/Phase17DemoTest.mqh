@@ -33,8 +33,14 @@ public:
       context.state.currentState = STATE_ENV_TRENDING_BULLISH;
       context.confluence.overallConfluenceScore = 0.82;
       context.confluence.alignmentScore = 0.88;
-      context.decisions.overallScore = 0.78;
-      context.decisions.confidence = 0.85;
+      // The parts that point the same way as the trend
+      context.structure.latestCHOCH.type = BREAK_CHOCH_BULLISH;
+      context.structure.latestCHOCH.time = context.timestamp;
+      context.dealingRange.isActive  = true;
+      context.dealingRange.direction = TREND_BULLISH;
+      context.dealingRange.low       = 100.0;
+      context.dealingRange.high      = 120.0;
+      context.marketData.bid         = 105.0;
 
       Print("[INPUT] Evaluating MarketContext against 8 Core ICT Criteria...");
 

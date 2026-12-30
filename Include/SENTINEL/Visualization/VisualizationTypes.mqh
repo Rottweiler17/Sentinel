@@ -70,6 +70,13 @@ struct SRenderObject
    int                      fontSize;
    string                   text;
 
+   bool IsSame(const SRenderObject &other) const
+   {
+      return name == other.name && objectType == other.objectType && active == other.active && text == other.text &&
+             time1 == other.time1 && price1 == other.price1 && time2 == other.time2 && price2 == other.price2 &&
+             objColor == other.objColor && width == other.width && style == other.style;
+   }
+
    void Reset()
    {
       name       = "";

@@ -9,284 +9,85 @@
 #include "ConfluenceConfiguration.mqh"
 
 /// @class CEvidenceAggregator
-/// @brief Standardizes and extracts evidence factors across all 8 supported analytical modules.
+/// @brief Turns the module snapshots into evidence for or against a direction.
+/// Session, volume, market state and order flow stay neutral: the first two have no direction, and the other two
+/// are worked out from the structure trend, so counting them would count one fact several times.
 class CEvidenceAggregator
 {
 public:
-   /// @brief Aggregates evidence factors from MarketContext and FeatureSnapshot into evidenceList.
+   /// @brief Fills evidenceList and returns how many sources point in a direction.
    static int AggregateEvidence(const SMarketContext &context,
                                 const SConfluenceConfiguration &config,
                                 SEvidenceFactor &evidenceList[])
    {
       int activeCount = 0;
 
-      // 1. Market Structure
       if(config.enableStructure)
       {
-         SEvidenceFactor factor;
-         factor.Reset();
-         factor.source = EVIDENCE_MARKET_STRUCTURE;
-         factor.weight = config.structureWeight;
-
-         if(context.structure.externalTrend == TREND_BULLISH)
-         {
-            factor.bias        = BIAS_BULLISH;
-            factor.score       = 1.0;
-            factor.description = "Market Structure: External Bullish Trend";
-         }
-         else if(context.structure.externalTrend == TREND_BEARISH)
-         {
-            factor.bias        = BIAS_BEARISH;
-            factor.score       = -1.0;
-            factor.description = "Market Structure: External Bearish Trend";
-         }
-         else
-         {
-            factor.bias        = BIAS_NEUTRAL;
-            factor.score       = 0.0;
-            factor.description = "Market Structure: Neutral / Ranging Structure";
-         }
-
-         factor.confidence = (context.features.structureScore.confidence > 0.0) ? 
-                              context.features.structureScore.confidence : 0.85;
-         evidenceList[(int)EVIDENCE_MARKET_STRUCTURE] = factor;
-         if(factor.bias != BIAS_NEUTRAL) activeCount++;
+         ENUM_TREND_TYPE trend = context.structure.externalTrend;
+         ENUM_CONFLUENCE_BIAS bias = (trend == TREND_BULLISH) ? BIAS_BULLISH : (trend == TREND_BEARISH) ? BIAS_BEARISH : BIAS_NEUTRAL;
+         activeCount += Set(evidenceList, EVIDENCE_MARKET_STRUCTURE, config.structureWeight, bias, context.structure.trendStrength / 100.0, "Market Structure: trend");
       }
 
-      // 2. Liquidity
       if(config.enableLiquidity)
       {
-         SEvidenceFactor factor;
-         factor.Reset();
-         factor.source = EVIDENCE_LIQUIDITY;
-         factor.weight = config.liquidityWeight;
-
-         if(context.liquidity.sweepDirection == SWEEP_BULLISH)
-         {
-            factor.bias        = BIAS_BULLISH;
-            factor.score       = 0.9;
-            factor.description = "Liquidity: Bullish Liquidity Sweep Reaction";
-         }
-         else if(context.liquidity.sweepDirection == SWEEP_BEARISH)
-         {
-            factor.bias        = BIAS_BEARISH;
-            factor.score       = -0.9;
-            factor.description = "Liquidity: Bearish Liquidity Sweep Reaction";
-         }
-         else
-         {
-            factor.bias        = BIAS_NEUTRAL;
-            factor.score       = 0.0;
-            factor.description = "Liquidity: No Active Sweep Detected";
-         }
-
-         factor.confidence = (context.features.liquidityScore.confidence > 0.0) ?
-                              context.features.liquidityScore.confidence : 0.80;
-         evidenceList[(int)EVIDENCE_LIQUIDITY] = factor;
-         if(factor.bias != BIAS_NEUTRAL) activeCount++;
+         ENUM_SWEEP_TYPE sweep = context.liquidity.sweepDirection;
+         ENUM_CONFLUENCE_BIAS bias = (sweep == SWEEP_BULLISH) ? BIAS_BULLISH : (sweep == SWEEP_BEARISH) ? BIAS_BEARISH : BIAS_NEUTRAL;
+         activeCount += Set(evidenceList, EVIDENCE_LIQUIDITY, config.liquidityWeight, bias, context.liquidity.sweepStrength / 100.0, "Liquidity: recent sweep");
       }
 
-      // 3. Order Blocks
       if(config.enableOrderBlocks)
       {
-         SEvidenceFactor factor;
-         factor.Reset();
-         factor.source = EVIDENCE_ORDER_BLOCK;
-         factor.weight = config.orderBlockWeight;
-
-         int bullishOB = 0, bearishOB = 0;
-         for(int i = 0; i < context.orderBlocks.activeBlocksCount; i++)
-         {
-            if(context.orderBlocks.activeBlocks[i].direction == ORDERBLOCK_BULLISH)
-               bullishOB++;
-            else if(context.orderBlocks.activeBlocks[i].direction == ORDERBLOCK_BEARISH)
-               bearishOB++;
-         }
-
-         if(bullishOB > bearishOB)
-         {
-            factor.bias        = BIAS_BULLISH;
-            factor.score       = 0.85;
-            factor.description = StringFormat("Order Blocks: Active Bullish OB Dominance (%d vs %d)", bullishOB, bearishOB);
-         }
-         else if(bearishOB > bullishOB)
-         {
-            factor.bias        = BIAS_BEARISH;
-            factor.score       = -0.85;
-            factor.description = StringFormat("Order Blocks: Active Bearish OB Dominance (%d vs %d)", bearishOB, bullishOB);
-         }
-         else
-         {
-            factor.bias        = BIAS_NEUTRAL;
-            factor.score       = 0.0;
-            factor.description = "Order Blocks: Balanced Bullish/Bearish OBs";
-         }
-
-         factor.confidence = 0.82;
-         evidenceList[(int)EVIDENCE_ORDER_BLOCK] = factor;
-         if(factor.bias != BIAS_NEUTRAL) activeCount++;
+         int bullish = 0;
+         int total   = context.orderBlocks.activeBlocksCount;
+         for(int i = 0; i < total; i++)
+            if(context.orderBlocks.activeBlocks[i].direction == ORDERBLOCK_BULLISH) bullish++;
+         activeCount += SetMajority(evidenceList, EVIDENCE_ORDER_BLOCK, config.orderBlockWeight, bullish, total - bullish, "Order Blocks");
       }
 
-      // 4. Fair Value Gaps (FVG)
       if(config.enableFVG)
       {
-         SEvidenceFactor factor;
-         factor.Reset();
-         factor.source = EVIDENCE_FVG;
-         factor.weight = config.fvgWeight;
-
-         int bullishFVG = 0, bearishFVG = 0;
+         int bullish = 0, bearish = 0;
          for(int i = 0; i < context.fairValueGaps.activeGapsCount; i++)
          {
-            if(context.fairValueGaps.activeGaps[i].direction == FVG_BULLISH && context.fairValueGaps.activeGaps[i].fillPercentage < 100.0)
-               bullishFVG++;
-            else if(context.fairValueGaps.activeGaps[i].direction == FVG_BEARISH && context.fairValueGaps.activeGaps[i].fillPercentage < 100.0)
-               bearishFVG++;
+            if(context.fairValueGaps.activeGaps[i].fillPercentage >= 100.0) continue;
+            if(context.fairValueGaps.activeGaps[i].direction == FVG_BULLISH) bullish++;
+            else                                                             bearish++;
          }
-
-         if(bullishFVG > bearishFVG)
-         {
-            factor.bias        = BIAS_BULLISH;
-            factor.score       = 0.80;
-            factor.description = StringFormat("FVG: Bullish Imbalance Dominance (%d unfilled)", bullishFVG);
-         }
-         else if(bearishFVG > bullishFVG)
-         {
-            factor.bias        = BIAS_BEARISH;
-            factor.score       = -0.80;
-            factor.description = StringFormat("FVG: Bearish Imbalance Dominance (%d unfilled)", bearishFVG);
-         }
-         else
-         {
-            factor.bias        = BIAS_NEUTRAL;
-            factor.score       = 0.0;
-            factor.description = "FVG: Balanced Fair Value Gap State";
-         }
-
-         factor.confidence = 0.78;
-         evidenceList[(int)EVIDENCE_FVG] = factor;
-         if(factor.bias != BIAS_NEUTRAL) activeCount++;
+         activeCount += SetMajority(evidenceList, EVIDENCE_FVG, config.fvgWeight, bullish, bearish, "Fair Value Gaps");
       }
 
-      // 5. Session
       if(config.enableSession)
-      {
-         SEvidenceFactor factor;
-         factor.Reset();
-         factor.source = EVIDENCE_SESSION;
-         factor.weight = config.sessionWeight;
-
-         if(context.session.currentSession == SESSION_MKT_LONDON || context.session.currentSession == SESSION_MKT_NEWYORK)
-         {
-            factor.bias        = BIAS_BULLISH;
-            factor.score       = 0.6;
-            factor.description = "Session: Active Major Killzone Session";
-         }
-         else
-         {
-            factor.bias        = BIAS_NEUTRAL;
-            factor.score       = 0.0;
-            factor.description = "Session: Neutral Session State";
-         }
-
-         factor.confidence = (context.features.sessionWeight.confidence > 0.0) ? 
-                              context.features.sessionWeight.confidence : 0.75;
-         evidenceList[(int)EVIDENCE_SESSION] = factor;
-         if(factor.bias != BIAS_NEUTRAL) activeCount++;
-      }
-
-      // 6. Market State
+         Set(evidenceList, EVIDENCE_SESSION, config.sessionWeight, BIAS_NEUTRAL, 0.0, "Session: has no direction");
       if(config.enableMarketState)
-      {
-         SEvidenceFactor factor;
-         factor.Reset();
-         factor.source = EVIDENCE_MARKET_STATE;
-         factor.weight = config.stateWeight;
-
-         if(context.state.currentState == STATE_ENV_TRENDING_BULLISH || context.state.currentState == STATE_ENV_EXPANSION)
-         {
-            factor.bias        = BIAS_BULLISH;
-            factor.score       = 0.85;
-            factor.description = "Market State: Bullish Trending/Expansion Regime";
-         }
-         else if(context.state.currentState == STATE_ENV_TRENDING_BEARISH)
-         {
-            factor.bias        = BIAS_BEARISH;
-            factor.score       = -0.85;
-            factor.description = "Market State: Bearish Trending Regime";
-         }
-         else
-         {
-            factor.bias        = BIAS_NEUTRAL;
-            factor.score       = 0.0;
-            factor.description = "Market State: Ranging / Consolidation Regime";
-         }
-
-         factor.confidence = (context.features.marketStateScore.confidence > 0.0) ? 
-                              context.features.marketStateScore.confidence : 0.80;
-         evidenceList[(int)EVIDENCE_MARKET_STATE] = factor;
-         if(factor.bias != BIAS_NEUTRAL) activeCount++;
-      }
-
-      // 7. Volume
+         Set(evidenceList, EVIDENCE_MARKET_STATE, config.stateWeight, BIAS_NEUTRAL, 0.0, "Market State: repeats the structure trend");
       if(config.enableVolume)
-      {
-         SEvidenceFactor factor;
-         factor.Reset();
-         factor.source = EVIDENCE_VOLUME;
-         factor.weight = config.volumeWeight;
-
-         if(context.volume.relativeVolume > 1.2)
-         {
-            factor.bias        = BIAS_BULLISH;
-            factor.score       = 0.75;
-            factor.description = "Volume: High Relative Volume Expansion";
-         }
-         else
-         {
-            factor.bias        = BIAS_NEUTRAL;
-            factor.score       = 0.0;
-            factor.description = "Volume: Normal Volume Activity";
-         }
-
-         factor.confidence = (context.features.volumeStrength.confidence > 0.0) ? 
-                              context.features.volumeStrength.confidence : 0.70;
-         evidenceList[(int)EVIDENCE_VOLUME] = factor;
-         if(factor.bias != BIAS_NEUTRAL) activeCount++;
-      }
-
-      // 8. Order Flow Approximation
+         Set(evidenceList, EVIDENCE_VOLUME, config.volumeWeight, BIAS_NEUTRAL, 0.0, "Volume: has no direction");
       if(config.enableOrderFlow)
-      {
-         SEvidenceFactor factor;
-         factor.Reset();
-         factor.source = EVIDENCE_ORDER_FLOW;
-         factor.weight = config.orderFlowWeight;
-
-         if(context.orderFlow.buyingPressure > context.orderFlow.sellingPressure + 10.0)
-         {
-            factor.bias        = BIAS_BULLISH;
-            factor.score       = 0.80;
-            factor.description = "Order Flow: Dominant Buying Pressure";
-         }
-         else if(context.orderFlow.sellingPressure > context.orderFlow.buyingPressure + 10.0)
-         {
-            factor.bias        = BIAS_BEARISH;
-            factor.score       = -0.80;
-            factor.description = "Order Flow: Dominant Selling Pressure";
-         }
-         else
-         {
-            factor.bias        = BIAS_NEUTRAL;
-            factor.score       = 0.0;
-            factor.description = "Order Flow: Balanced Pressure";
-         }
-
-         factor.confidence = 0.75;
-         evidenceList[(int)EVIDENCE_ORDER_FLOW] = factor;
-         if(factor.bias != BIAS_NEUTRAL) activeCount++;
-      }
+         Set(evidenceList, EVIDENCE_ORDER_FLOW, config.orderFlowWeight, BIAS_NEUTRAL, 0.0, "Order Flow: estimated from the structure trend");
 
       return activeCount;
+   }
+
+private:
+   /// @brief More blocks or gaps on one side is evidence for it. The clearer the majority, the higher the confidence.
+   static int SetMajority(SEvidenceFactor &evidenceList[], ENUM_EVIDENCE_SOURCE source, double weight, int bullish, int bearish, const string name)
+   {
+      int total = bullish + bearish;
+      ENUM_CONFLUENCE_BIAS bias = (bullish > bearish) ? BIAS_BULLISH : (bearish > bullish) ? BIAS_BEARISH : BIAS_NEUTRAL;
+      double confidence = (total > 0) ? (double)MathAbs(bullish - bearish) / total : 0.0;
+      return Set(evidenceList, source, weight, bias, confidence, StringFormat("%s: %d bullish, %d bearish", name, bullish, bearish));
+   }
+
+   /// @return 1 if the source points in a direction, else 0
+   static int Set(SEvidenceFactor &evidenceList[], ENUM_EVIDENCE_SOURCE source, double weight, ENUM_CONFLUENCE_BIAS bias, double confidence, const string description)
+   {
+      evidenceList[(int)source].source      = source;
+      evidenceList[(int)source].weight      = weight;
+      evidenceList[(int)source].bias        = bias;
+      evidenceList[(int)source].score       = (double)(int)bias;
+      evidenceList[(int)source].confidence  = MathMin(MathMax(confidence, 0.0), 1.0);
+      evidenceList[(int)source].description = description;
+      return (bias == BIAS_NEUTRAL) ? 0 : 1;
    }
 };

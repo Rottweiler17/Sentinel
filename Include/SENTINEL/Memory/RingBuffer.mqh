@@ -93,6 +93,14 @@ public:
       return Get(m_count - 1, outItem);
    }
 
+   /// @brief Removes the oldest item and returns it.
+   bool PopFront(T &outItem)
+   {
+      if(!Front(outItem)) return false;
+      m_count--;
+      return true;
+   }
+
    /// @brief Checks if the buffer is empty.
    bool IsEmpty() const { return (m_count == 0); }
 

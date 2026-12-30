@@ -23,17 +23,7 @@ private:
    CSessionStatistics      m_stats;
    SSessionSnapshot        m_currentSnapshot;
 
-   // Dynamic Reference Level tracking (extracted purely from context feed)
-   datetime                m_lastDayTime;
-   datetime                m_lastWeekTime;
-   datetime                m_lastMonthTime;
-
-   double                  m_todayHigh;
-   double                  m_todayLow;
-   double                  m_weekHigh;
-   double                  m_weekLow;
-   double                  m_monthHigh;
-   double                  m_monthLow;
+   datetime                m_levelsDay;     ///< Day the reference levels were read for, 0 = read them again
 
    ulong                   m_snapshotSequence;
    ulong                   m_lastSnapshotId;
@@ -41,10 +31,7 @@ private:
 public:
    CSessionEngine()
       : CBaseEngine("SessionEngine"),
-        m_lastDayTime(0), m_lastWeekTime(0), m_lastMonthTime(0),
-        m_todayHigh(0.0), m_todayLow(999999.0),
-        m_weekHigh(0.0),  m_weekLow(999999.0),
-        m_monthHigh(0.0), m_monthLow(999999.0),
+        m_levelsDay(0),
         m_snapshotSequence(0),
         m_lastSnapshotId(0)
    {
@@ -98,61 +85,10 @@ public:
 
       m_stats.Update(curPrice, curTime);
 
-      // 2. Track reference level daily/weekly/monthly transitions purely from feed data
-      MqlDateTime dt;
-      TimeToStruct(curTime, dt);
-
-      // Daily transition
-      datetime dayStart = curTime - (dt.hour * 3600 + dt.min * 60 + dt.sec);
-      if(dayStart != m_lastDayTime)
-      {
-         m_currentSnapshot.referenceLevels.prevDayHigh  = m_todayHigh;
-         m_currentSnapshot.referenceLevels.prevDayLow   = m_todayLow;
-         m_currentSnapshot.referenceLevels.currentDayOpen = curPrice;
-         m_todayHigh = curPrice;
-         m_todayLow  = curPrice;
-         m_lastDayTime = dayStart;
-      }
-      else
-      {
-         m_todayHigh = MathMax(m_todayHigh, curPrice);
-         m_todayLow  = MathMin(m_todayLow, curPrice);
-      }
-
-      // Weekly transition (day of week: 0 is Sunday, 1 Monday, etc.)
-      int daysSinceMonday = (dt.day_of_week == 0) ? 6 : (dt.day_of_week - 1);
-      datetime weekStart = dayStart - (daysSinceMonday * 86400);
-      if(weekStart != m_lastWeekTime)
-      {
-         m_currentSnapshot.referenceLevels.prevWeekHigh  = m_weekHigh;
-         m_currentSnapshot.referenceLevels.prevWeekLow   = m_weekLow;
-         m_currentSnapshot.referenceLevels.currentWeekOpen = curPrice;
-         m_weekHigh = curPrice;
-         m_weekLow  = curPrice;
-         m_lastWeekTime = weekStart;
-      }
-      else
-      {
-         m_weekHigh = MathMax(m_weekHigh, curPrice);
-         m_weekLow  = MathMin(m_weekLow, curPrice);
-      }
-
-      // Monthly transition
-      datetime monthStart = dayStart - ((dt.day - 1) * 86400);
-      if(monthStart != m_lastMonthTime)
-      {
-         m_currentSnapshot.referenceLevels.prevMonthHigh  = m_monthHigh;
-         m_currentSnapshot.referenceLevels.prevMonthLow   = m_monthLow;
-         m_currentSnapshot.referenceLevels.currentMonthOpen = curPrice;
-         m_monthHigh = curPrice;
-         m_monthLow  = curPrice;
-         m_lastMonthTime = monthStart;
-      }
-      else
-      {
-         m_monthHigh = MathMax(m_monthHigh, curPrice);
-         m_monthLow  = MathMin(m_monthLow, curPrice);
-      }
+      // 2. Previous day, week and month, once per day
+      datetime dayStart = curTime - curTime % 86400;
+      if(dayStart != m_levelsDay && ReadReferenceLevels(context.marketData.symbol, dayStart, curTime, m_currentSnapshot.referenceLevels))
+         m_levelsDay = dayStart;
 
       // 3. Emit Snapshot
       UpdateSnapshot(context, newSession);
@@ -162,6 +98,32 @@ public:
    SSessionSnapshot GetSnapshot() const { return m_currentSnapshot; }
 
 private:
+   /// @brief Fills the levels from finished candles. A period without history stays 0, and false asks for a retry.
+   static bool ReadReferenceLevels(const string symbol, datetime dayStart, datetime now, SReferenceLevels &levels)
+   {
+      ZeroMemory(levels);
+      if(symbol == "") return true; // Nothing to read from
+
+      MqlDateTime dt;
+      TimeToStruct(now, dt);
+      bool day   = ReadPeriod(symbol, PERIOD_D1,  dayStart,                          now, levels.prevDayHigh,   levels.prevDayLow,   levels.currentDayOpen);
+      bool week  = ReadPeriod(symbol, PERIOD_W1,  dayStart - dt.day_of_week * 86400, now, levels.prevWeekHigh,  levels.prevWeekLow,  levels.currentWeekOpen);
+      bool month = ReadPeriod(symbol, PERIOD_MN1, dayStart - (dt.day - 1) * 86400,   now, levels.prevMonthHigh, levels.prevMonthLow, levels.currentMonthOpen);
+      return (day && week && month);
+   }
+
+   /// @param periodStart Rejects a candle older than this: MT5 has not built the current one yet.
+   static bool ReadPeriod(const string symbol, ENUM_TIMEFRAMES tf, datetime periodStart, datetime now, double &prevHigh, double &prevLow, double &open)
+   {
+      MqlRates rates[]; // Oldest first
+      if(CopyRates(symbol, tf, now, 2, rates) != 2 || rates[1].time < periodStart)
+         return false;
+      prevHigh = rates[0].high;
+      prevLow  = rates[0].low;
+      open     = rates[1].open;
+      return true;
+   }
+
    /// @brief Updates current immutable SSessionSnapshot with version tracking.
    void UpdateSnapshot(const SMarketContext &context, ENUM_MARKET_SESSION session)
    {
@@ -172,6 +134,10 @@ private:
       m_currentSnapshot.parentId       = m_lastSnapshotId;
       m_currentSnapshot.sequenceNumber = m_snapshotSequence;
       m_currentSnapshot.currentSession = session;
+      m_currentSnapshot.sessionOpenTime  = CSessionDetector::SessionStart(context.marketData.time, m_config);
+      m_currentSnapshot.sessionCloseTime = CSessionDetector::SessionEnd(context.marketData.time, m_config);
+      m_currentSnapshot.elapsedSeconds   = (session == SESSION_MKT_UNKNOWN) ? 0 : (long)(context.marketData.time - m_currentSnapshot.sessionOpenTime);
+      m_currentSnapshot.remainingSeconds = (session == SESSION_MKT_UNKNOWN) ? 0 : (long)(m_currentSnapshot.sessionCloseTime - context.marketData.time);
       m_currentSnapshot.stats          = m_stats.GetStats();
       m_currentSnapshot.timestamp      = context.timestamp;
 

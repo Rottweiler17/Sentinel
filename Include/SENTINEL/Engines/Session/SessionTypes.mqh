@@ -18,7 +18,7 @@ enum ENUM_MARKET_SESSION
 };
 
 /// @struct SSessionStats
-/// @brief Live price statistics tracked per session.
+/// @brief Price statistics of the current session, from ticks seen since loading only.
 struct SSessionStats
 {
    double   high;
@@ -32,7 +32,7 @@ struct SSessionStats
 };
 
 /// @struct SReferenceLevels
-/// @brief Key historical reference price levels.
+/// @brief Previous day, week and month, from candle history. 0 = not known.
 struct SReferenceLevels
 {
    double prevDayHigh;

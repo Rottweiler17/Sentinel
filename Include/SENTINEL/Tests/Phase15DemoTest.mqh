@@ -26,7 +26,9 @@ public:
 
       // Setup Analytical Components
       context.structure.externalTrend = TREND_BULLISH;
+      context.structure.trendStrength = 70.0;
       context.liquidity.sweepDirection = SWEEP_BULLISH;
+      context.liquidity.sweepStrength = 60.0;
       context.orderBlocks.activeBlocksCount = 2;
       context.fairValueGaps.activeGapsCount = 2;
       context.session.currentSession = SESSION_MKT_LONDON;
@@ -39,9 +41,7 @@ public:
       Print("  - Liquidity: Bullish Sweep Reaction");
       Print("  - Order Blocks: 2 Active OBs");
       Print("  - FVG: 2 Active FVGs");
-      Print("  - Session: London Killzone");
-      Print("  - Market State: Bullish Trending");
-      Print("  - Order Flow: Buying Pressure 80%");
+      Print("  - Session, Market State, Order Flow: given, but not counted as a direction");
 
       // 2. Instantiate and run ConfluenceEngine
       CConfluenceEngine engine;

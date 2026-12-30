@@ -78,7 +78,7 @@ public:
       Print("----------------------------------------------------------------------");
       Print("[4. VALIDATION MODE] Simulating Candle Click on Bar #24...");
       engine.SetValidationMode(true);
-      string inspectionText = CValidationModeOverlay::FormatValidationOutput(context, 24);
+      string inspectionText = CValidationModeOverlay::CandleMarks(context, context.timestamp);
       Print(inspectionText);
 
       // 5. Demonstrate Replay Visualization

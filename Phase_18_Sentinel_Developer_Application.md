@@ -14,7 +14,6 @@ Apps/SentinelDeveloper/
 ├── SentinelAppLogger.mqh            # Centralized logging & exception tracer
 ├── SentinelAppMenu.mqh              # On-screen developer controls & overlay toggle menu
 ├── SentinelAppPerformanceTracker.mqh # Subsystem & tick latency profiler
-├── SentinelAppReplayController.mqh  # Strategy Tester visual replay integration
 └── SentinelDeveloper.mq5            # Primary MT5 application entrypoint script
 ```
 
@@ -28,8 +27,7 @@ Apps/SentinelDeveloper/
 | [`SentinelAppEngine.mqh`](file:///d:/Trading/Project%20Sentinel/Apps/SentinelDeveloper/SentinelAppEngine.mqh) | Lifecycle facade class orchestrating 16-subsystem initialization, tick execution, context updates, and shutdown. |
 | [`SentinelAppMenu.mqh`](file:///d:/Trading/Project%20Sentinel/Apps/SentinelDeveloper/SentinelAppMenu.mqh) | Developer panel & menu system allowing developers to toggle overlays, change themes, and inspect candle snapshots. |
 | [`SentinelAppLogger.mqh`](file:///d:/Trading/Project%20Sentinel/Apps/SentinelDeveloper/SentinelAppLogger.mqh) | Centralized logging categorized by Init, Runtime, Rendering, Validation, Performance Warnings, and Exceptions. |
-| [`SentinelAppPerformanceTracker.mqh`](file:///d:/Trading/Project%20Sentinel/Apps/SentinelDeveloper/SentinelAppPerformanceTracker.mqh) | Profiler tracking tick processing duration (ms), frame rate (FPS), memory overhead, and active chart objects. |
-| [`SentinelAppReplayController.mqh`](file:///d:/Trading/Project%20Sentinel/Apps/SentinelDeveloper/SentinelAppReplayController.mqh) | Controls visual replay execution and step-forward inspection inside MT5 Strategy Tester ($x1, x5, x10, x50, x100$). |
+| [`SentinelAppPerformanceTracker.mqh`](file:///d:/Trading/Project%20Sentinel/Apps/SentinelDeveloper/SentinelAppPerformanceTracker.mqh) | Measures tick time, drawing time, slowest tick, memory and active chart objects. |
 
 ---
 
@@ -48,7 +46,6 @@ flowchart TD
         LOG["SentinelAppLogger"]
         PERF["SentinelAppPerformanceTracker"]
         MENU["SentinelAppMenu"]
-        REPLAY["SentinelAppReplayController"]
     end
 
     subgraph Subsystems ["16 Framework Subsystems"]
@@ -137,16 +134,12 @@ graph TD
 ## 7. Validation Workflow
 1. Click any candle on the chart canvas while Validation Mode is enabled.
 2. `VisualizationEvents` converts pixel coordinates to bar index and timestamp.
-3. `ValidationModeOverlay` retrieves historical snapshot sequence.
-4. Formatted inspection report displaying all 14 snapshots renders on-screen.
+3. The panel shows that candle's prices and the marks Sentinel drew on it. Clicking it again closes the details.
 
 ---
 
 ## 8. Replay Workflow
-1. Launch `SentinelDeveloper.mq5` inside MT5 Strategy Tester Visual Mode.
-2. `SentinelAppReplayController` detects Strategy Tester context (`MQL_TESTER`).
-3. Processes ticks sequentially, updating `MarketContext` and Developer Visualization canvas at chosen speeds ($x1, x5, x10, x50, x100$).
-4. Pause / Step-Forward controls enable bar-by-bar framework inspection.
+Use MT5's own Strategy Tester in Visual Mode with `SentinelDeveloper` as the indicator. MT5 controls pause and speed; an indicator cannot.
 
 ---
 

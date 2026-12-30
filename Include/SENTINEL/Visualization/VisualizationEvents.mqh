@@ -31,7 +31,7 @@ public:
             int barIdx = iBarShift(_Symbol, _Period, timeVal, false);
             if(barIdx >= 0)
             {
-               validationOverlay.SelectCandle(barIdx, timeVal);
+               validationOverlay.SelectCandle(barIdx, iTime(_Symbol, _Period, barIdx));
                return true;
             }
          }

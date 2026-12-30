@@ -34,7 +34,7 @@ public:
       output += StringFormat("Symbol:            %s\n", _Symbol);
       output += StringFormat("Timeframe:         %d min\n", _Period);
       output += StringFormat("Session:           Enum Session #%d\n", (int)context.session.currentSession);
-      output += StringFormat("Market State:      Enum State #%d (Conf: %.1f%%)\n", (int)context.state.currentState, context.state.confidence);
+      output += StringFormat("Market State:      Enum State #%d (Candle size: %.2fx usual)\n", (int)context.state.currentState, context.state.rangeRatio);
       output += StringFormat("External Trend:    Enum Trend #%d (Strength: %.2f)\n", (int)context.structure.externalTrend, context.structure.trendStrength);
       output += StringFormat("Liquidity Sweep:   Enum Sweep #%d (Active Pools: %d)\n", (int)context.liquidity.sweepDirection, context.liquidity.activePoolsCount);
       output += StringFormat("Order Blocks:      Active Blocks: %d\n", context.orderBlocks.activeBlocksCount);
@@ -53,7 +53,6 @@ public:
       output += "--------------------------------------\n";
       output += StringFormat("Framework FPS:     %.1f FPS\n", fps);
       output += StringFormat("Tick Processing:   %.2f ms\n", tickMs);
-      output += "Memory Usage:      < 32 KB (Heap Zero Alloc)\n";
       return output;
    }
 };

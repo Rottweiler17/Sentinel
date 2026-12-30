@@ -5,7 +5,7 @@
 #property strict
 
 /// @class CPerformanceOverlay
-/// @brief Tracks framework rendering FPS, tick latency, and memory overhead.
+/// @brief Tracks drawing rate and tick latency. Both are 0 until measured.
 class CPerformanceOverlay
 {
 private:
@@ -15,7 +15,7 @@ private:
    double   m_lastTickMs;
 
 public:
-   CPerformanceOverlay() : m_frameCount(0), m_lastResetTime(0), m_currentFps(60.0), m_lastTickMs(0.12) {}
+   CPerformanceOverlay() : m_frameCount(0), m_lastResetTime(0), m_currentFps(0.0), m_lastTickMs(0.0) {}
 
    /// @brief Records a rendered frame cycle.
    void RecordFrame()

@@ -13,6 +13,9 @@
 #include "../Engines/FVG/FVGEngine.mqh"
 #include "../Engines/OrderBlock/OrderBlockEngine.mqh"
 #include "../Engines/DealingRange/DealingRangeEngine.mqh"
+#include "../Engines/Session/SessionEngine.mqh"
+#include "../Engines/State/MarketStateEngine.mqh"
+#include "../Strategies/ICT/ICTValidationModule.mqh"
 #include "../Framework/Zones/ZoneEngine.mqh"
 #include "../Framework/Features/FeatureEngine.mqh"
 #include "../Framework/Decisions/DecisionEngine.mqh"
@@ -28,6 +31,15 @@ public:
    int count;
    CEventCounter() : count(0) {}
    virtual void OnEvent(const SSentinelEvent &event) override { count++; }
+};
+
+/// @class CEventOrder
+/// @brief Lists the ids of the events it receives.
+class CEventOrder : public IEventListener
+{
+public:
+   string ids;
+   virtual void OnEvent(const SSentinelEvent &event) override { ids += IntegerToString((long)event.entityId) + " "; }
 };
 
 /// @class CPipelineValidationTest
@@ -709,6 +721,208 @@ private:
       Check("58 Alerts are for gold only", StringFormat("%d %d %d", (int)CActivityGuide::IsSupportedSymbol("XAUUSD.pc"), (int)CActivityGuide::IsSupportedSymbol("EURUSD"), (int)CActivityGuide::IsSupportedSymbol("MSFT")), "1 0 0");
    }
 
+   static void TestEventQueue()
+   {
+      CEventBus bus;
+      CEventOrder order;
+      bus.Subscribe(EVENT_MKT_TICK, (IEventListener*)GetPointer(order));
+      SSentinelEvent event;
+      event.type = EVENT_MKT_TICK;
+      for(int i = 1; i <= 3; i++)
+      {
+         event.entityId = i;
+         bus.QueueEvent(event);
+      }
+      bus.ProcessQueue();
+      bus.ProcessQueue();
+      Check("59 Every queued event arrives once, oldest first", order.ids, "1 2 3 ");
+   }
+
+   static void TestSessionTimes()
+   {
+      CSessionConfiguration config; // Broker time GMT+2
+      string text = "";
+      int hours[] = {1, 5, 12, 17, 20, 23};
+      for(int i = 0; i < ArraySize(hours); i++)
+      {
+         datetime time  = D'2026.08.05 00:30' + hours[i] * 3600;
+         datetime start = CSessionDetector::SessionStart(time, config);
+         text += StringFormat("%s %s-%s; ", CSessionDetector::SessionName(CSessionDetector::DetectSession(time, config)),
+                              (start > 0 ? TimeToString(start, TIME_MINUTES) : ""), (start > 0 ? TimeToString(CSessionDetector::SessionEnd(time, config), TIME_MINUTES) : ""));
+      }
+      Check("60 Each session has its real start and end", text,
+            "Sydney 00:00-02:00; Asian 02:00-10:00; London 10:00-15:00; London + New York 15:00-18:00; New York 18:00-23:00; None -; ");
+   }
+
+   static void TestVolatility()
+   {
+      CMarketStateConfiguration config;
+      double ratios[] = {0.0, 0.5, 0.51, 1.0, 1.49, 1.5};
+      string text = "";
+      for(int i = 0; i < ArraySize(ratios); i++)
+         text += IntegerToString((int)CMarketStateAnalyzer::AnalyzeVolatility(ratios[i], config)) + " ";
+      Check("61 Volatility is rated on candle size (0 low, 1 normal, 2 high)", text, "1 0 1 1 1 2 ");
+   }
+
+   static string ConfluenceText(const SMarketContext &c)
+   {
+      CConfluenceEngine *engine = new CConfluenceEngine();
+      SConfluenceSnapshot s;
+      s.Reset();
+      bool ok = engine.Evaluate(c, s);
+      delete engine;
+      return StringFormat("%d: %.3f from %d, for %d, against %d", (int)ok, s.overallConfluenceScore, s.evidenceCount, s.supportingFactors, s.conflictingFactors);
+   }
+
+   static void TestConfluence()
+   {
+      static SMarketContext c;
+      c.Reset();
+      c.timestamp = D'2026.08.05 12:00';
+      c.session.currentSession   = SESSION_MKT_LONDON;
+      c.volume.relativeVolume    = 3.0;
+      c.state.currentState       = STATE_ENV_TRENDING_BULLISH;
+      c.orderFlow.buyingPressure = 90.0;
+      Check("62 Session, volume, market state and order flow give no direction", ConfluenceText(c), "1: 0.000 from 0, for 0, against 0");
+
+      // Structure 1.0 x 0.8 down, liquidity 0.9 x 0.5 up: (0.45 - 0.80) / 1.25
+      c.structure.externalTrend  = TREND_BEARISH;
+      c.structure.trendStrength  = 80.0;
+      c.liquidity.sweepDirection = SWEEP_BULLISH;
+      c.liquidity.sweepStrength  = 50.0;
+      Check("63 Evidence is weighted by its measured strength", ConfluenceText(c), "1: -0.280 from 2, for 1, against 1");
+
+      // Order blocks 3 against 1: confidence 0.5, weight 0.85
+      c.structure.externalTrend  = TREND_NEUTRAL;
+      c.liquidity.sweepDirection = SWEEP_NONE;
+      c.orderBlocks.activeBlocksCount = 4;
+      c.orderBlocks.activeBlocks[0].direction = ORDERBLOCK_BEARISH;
+      for(int i = 1; i < 4; i++)
+         c.orderBlocks.activeBlocks[i].direction = ORDERBLOCK_BULLISH;
+      Check("64 The clearer side counts, balanced structure does not", ConfluenceText(c), "1: 1.000 from 1, for 1, against 0");
+   }
+
+   static string ChecklistText(const SMarketContext &c)
+   {
+      SICTConditionResult conditions[ICT_CONDITION_COUNT];
+      CICTChecklist::EvaluateChecklist(c, conditions);
+      string text = "";
+      for(int i = 0; i < (int)ICT_CONDITION_COUNT; i++)
+         text += conditions[i].satisfied ? "x" : "-";
+      return text;
+   }
+
+   /// @brief Context in which all 8 conditions hold for a rising or falling trend.
+   static void MakeSetup(SMarketContext &c, bool isUp)
+   {
+      c.Reset();
+      c.timestamp = D'2026.08.05 12:00';
+      c.structure.externalTrend    = isUp ? TREND_BULLISH : TREND_BEARISH;
+      c.structure.latestCHOCH.type = isUp ? BREAK_CHOCH_BULLISH : BREAK_CHOCH_BEARISH;
+      c.structure.latestCHOCH.time = c.timestamp - 600;
+      c.structure.latestBOS.time   = c.timestamp - 1200;
+      c.liquidity.sweepDirection   = isUp ? SWEEP_BULLISH : SWEEP_BEARISH;
+      c.orderBlocks.activeBlocksCount = 1;
+      c.orderBlocks.activeBlocks[0].direction = isUp ? ORDERBLOCK_BULLISH : ORDERBLOCK_BEARISH;
+      c.fairValueGaps.activeGapsCount = 1;
+      c.fairValueGaps.activeGaps[0].direction = isUp ? FVG_BULLISH : FVG_BEARISH;
+      c.session.currentSession = SESSION_MKT_OVERLAP_LDN_NY;
+      c.state.currentState     = isUp ? STATE_ENV_TRENDING_BULLISH : STATE_ENV_TRENDING_BEARISH;
+      c.confluence.overallConfluenceScore = isUp ? 0.6 : -0.6;
+      c.confluence.alignmentScore = 0.6;
+      c.dealingRange.isActive  = true;
+      c.dealingRange.direction = c.structure.externalTrend;
+      c.dealingRange.low       = 100.0;
+      c.dealingRange.high      = 120.0;
+      c.marketData.bid         = isUp ? 105.0 : 115.0;
+   }
+
+   static void TestICTChecklist()
+   {
+      static SMarketContext c;
+      MakeSetup(c, true);
+      string up = ChecklistText(c);
+      MakeSetup(c, false);
+      Check("65 All 8 conditions, up and down", up + " " + ChecklistText(c), "xxxxxxxx xxxxxxxx");
+
+      c.structure.latestBOS.time = c.timestamp - 300;
+      string continued = ChecklistText(c);
+      MakeSetup(c, false);
+      ZeroMemory(c.structure.latestCHOCH);
+      Check("66 A trend alone is not a structure shift, nor is one followed by a BOS", continued + " " + ChecklistText(c), "-xxxxxxx -xxxxxxx");
+
+      MakeSetup(c, true);
+      c.structure.externalTrend = TREND_BEARISH;
+      string against = ChecklistText(c);
+      c.structure.externalTrend = TREND_NEUTRAL;
+      Check("67 Evidence for the other side, or no trend, does not count", against + " " + ChecklistText(c), "----xx-- ----xx--");
+   }
+
+   /// @brief Reference levels and candle size against the terminal's own values.
+   static void TestHistoryOnChart()
+   {
+      datetime now = iTime(_Symbol, _Period, 0);
+      if(iBars(_Symbol, PERIOD_D1) < 2 || iBars(_Symbol, PERIOD_W1) < 2 || iBars(_Symbol, PERIOD_MN1) < 2 || Bars(_Symbol, _Period) < 102)
+      {
+         Line("[SKIP] 68-70 History: this chart has too little of it");
+         return;
+      }
+      static SMarketContext c;
+      c.Reset();
+      c.timestamp            = now;
+      c.marketData.time      = now;
+      c.marketData.bid       = iClose(_Symbol, _Period, 0);
+      c.marketData.symbol    = "NO_SUCH_SYMBOL"; // Stands for history that is not loaded yet
+      c.marketData.timeframe = (ENUM_TIMEFRAMES)_Period;
+      c.marketData.previousCandle.time = iTime(_Symbol, _Period, 1);
+
+      CSessionEngine *session = new CSessionEngine();
+      session.Initialize(NULL, NULL);
+      session.ProcessSession(c);
+      Check("68 Levels stay 0 while history is missing", LevelText(session.GetSnapshot().referenceLevels), "0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00");
+      c.marketData.symbol = _Symbol;
+      session.ProcessSession(c);
+
+      SReferenceLevels expected;
+      expected.prevDayHigh      = iHigh(_Symbol, PERIOD_D1, 1);
+      expected.prevDayLow       = iLow(_Symbol, PERIOD_D1, 1);
+      expected.prevWeekHigh     = iHigh(_Symbol, PERIOD_W1, 1);
+      expected.prevWeekLow      = iLow(_Symbol, PERIOD_W1, 1);
+      expected.prevMonthHigh    = iHigh(_Symbol, PERIOD_MN1, 1);
+      expected.prevMonthLow     = iLow(_Symbol, PERIOD_MN1, 1);
+      expected.currentDayOpen   = iOpen(_Symbol, PERIOD_D1, 0);
+      expected.currentWeekOpen  = iOpen(_Symbol, PERIOD_W1, 0);
+      expected.currentMonthOpen = iOpen(_Symbol, PERIOD_MN1, 0);
+      Check("69 Previous day, week and month match MT5", LevelText(session.GetSnapshot().referenceLevels), LevelText(expected));
+      delete session;
+
+      double recent = 0.0, usual = 0.0;
+      for(int i = 1; i <= 100; i++)
+      {
+         double range = iHigh(_Symbol, _Period, i) - iLow(_Symbol, _Period, i);
+         usual += range / 100.0;
+         if(i <= 14) recent += range / 14.0;
+      }
+      CMarketStateEngine *state = new CMarketStateEngine();
+      state.Initialize(NULL, NULL);
+      state.ProcessState(c);
+      Check("70 Candle size is the last 14 against the last 100", DoubleToString(state.GetSnapshot().rangeRatio, 6), DoubleToString(recent / usual, 6));
+      delete state;
+   }
+
+   static string LevelText(const SReferenceLevels &l)
+   {
+      int d = MathMax(_Digits, 2);
+      double v[] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+      v[0] = l.prevDayHigh;    v[1] = l.prevDayLow;      v[2] = l.prevWeekHigh;
+      v[3] = l.prevWeekLow;    v[4] = l.prevMonthHigh;   v[5] = l.prevMonthLow;
+      v[6] = l.currentDayOpen; v[7] = l.currentWeekOpen; v[8] = l.currentMonthOpen;
+      string text = "";
+      for(int i = 0; i < ArraySize(v); i++)
+         text += (i > 0 ? " " : "") + (v[i] == 0.0 ? "0.00" : DoubleToString(v[i], d));
+      return text;
+   }
+
    /// @brief Uses the current chart. Skipped, not passed, when it has no history or price.
    static void TestDataOnChart()
    {
@@ -775,7 +989,13 @@ public:
       TestActivityGuide();
       TestDealingRange();
       TestActivityAlert();
+      TestEventQueue();
+      TestSessionTimes();
+      TestVolatility();
+      TestConfluence();
+      TestICTChecklist();
       TestDataOnChart();
+      TestHistoryOnChart();
       Line(StringFormat("=== %d passed, %d failed ===", s_passed, s_failed));
 
       int file = FileOpen("SentinelPipelineTests.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);

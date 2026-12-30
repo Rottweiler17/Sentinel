@@ -29,10 +29,7 @@ public:
    /// @brief Pops the oldest event from the queue.
    bool Dequeue(SSentinelEvent &outEvent)
    {
-      if(m_queue.IsEmpty()) return false;
-      bool success = m_queue.Front(outEvent);
-      // Re-initialize queue pointer after popping oldest element
-      return success;
+      return m_queue.PopFront(outEvent);
    }
 
    /// @brief Retrieves event at index without popping.

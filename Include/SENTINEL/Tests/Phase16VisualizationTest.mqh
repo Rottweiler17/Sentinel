@@ -19,6 +19,7 @@ public:
       pass &= TestLayerManagement();
       pass &= TestThemePalettes();
       pass &= TestObjectPoolRendering();
+      pass &= TestChartFollowsPool();
       pass &= TestDebugPanelFormatting();
       pass &= TestValidationModeInspection();
 
@@ -89,6 +90,42 @@ private:
       return true;
    }
 
+   /// @brief Draws a level and, with withLabel, a label next to it. Returns what the chart then holds.
+   static string DrawFrame(CObjectPoolRenderer &pool, double price, bool withLabel)
+   {
+      datetime time = D'2026.01.05 10:00';
+      pool.ClearPool();
+      int line = pool.AcquireObject(LAYER_DEBUG, OBJ_TREND, "TestLine");
+      pool.SetObjectDetails(line, time, price, time + 3600, price, clrGray);
+      if(withLabel)
+         pool.SetObjectDetails(pool.AcquireObject(LAYER_DEBUG, OBJ_TEXT, "TestLabel"), time, 1.0, 0, 0.0, clrGray, 1, "x");
+      pool.Flush();
+
+      string lineName  = CChartObjectManager::FormatObjectName(LAYER_DEBUG, 0, "TestLine");
+      string labelName = CChartObjectManager::FormatObjectName(LAYER_DEBUG, 1, "TestLabel");
+      return StringFormat("%.1f%s ", ObjectGetDouble(0, lineName, OBJPROP_PRICE, 1), (ObjectFind(0, labelName) >= 0 ? "+label" : ""));
+   }
+
+   /// @brief Unchanged objects are not redrawn, so moved, removed and returning ones must still reach the chart.
+   static bool TestChartFollowsPool()
+   {
+      CObjectPoolRenderer pool;
+      pool.Initialize(0);
+      string frames = DrawFrame(pool, 1.0, true) + DrawFrame(pool, 1.0, true) + DrawFrame(pool, 2.0, true) + DrawFrame(pool, 2.0, false) + DrawFrame(pool, 2.0, true);
+      pool.Purge();
+      frames += DrawFrame(pool, 2.0, true);
+      pool.Purge();
+
+      if(frames != "1.0+label 1.0+label 2.0+label 2.0 2.0+label 2.0+label ")
+      {
+         Print("  [FAIL] TestChartFollowsPool: ", frames);
+         return false;
+      }
+
+      Print("  [PASS] TestChartFollowsPool Passed!");
+      return true;
+   }
+
    static bool TestDebugPanelFormatting()
    {
       SMarketContext context;
@@ -122,8 +159,14 @@ private:
 
       SMarketContext context;
       context.Reset();
-      string valOutput = CValidationModeOverlay::FormatValidationOutput(context, 15);
-      if(StringFind(valOutput, "CANDLE VALIDATION SNAPSHOT INSPECTION") < 0)
+      MqlRates candle;
+      ZeroMemory(candle);
+      candle.time = D'2026.01.05 10:00';
+      context.structure.recentBOSCount    = 1;
+      context.structure.recentBOS[0].time = candle.time;
+      context.structure.recentBOS[0].type = BREAK_BOS_BULLISH;
+      string valOutput = CValidationModeOverlay::FormatCandle(context, candle);
+      if(StringFind(valOutput, "2026.01.05 10:00") < 0 || StringFind(valOutput, "Marked: BOS up") < 0)
       {
          Print("  [FAIL] TestValidationModeInspection: Format output missing");
          return false;

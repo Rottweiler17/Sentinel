@@ -8,139 +8,72 @@
 #include "ICTValidationTypes.mqh"
 
 /// @class CICTChecklist
-/// @brief Evaluates 8 individual core ICT conditions against input MarketContext snapshots.
+/// @brief Checks 8 ICT conditions in the direction of the structure trend. Describes the chart; it is not a signal.
 class CICTChecklist
 {
 public:
-   /// @brief Evaluates all 8 ICT conditions and populates conditions array.
+   /// @brief Fills conditions[]. Without a trend, the conditions that need a direction are missing.
    static void EvaluateChecklist(const SMarketContext &context, SICTConditionResult &conditions[])
    {
-      // 1. Market Structure Shift (MSS / BOS)
-      conditions[(int)ICT_COND_MARKET_STRUCTURE_SHIFT].condition = ICT_COND_MARKET_STRUCTURE_SHIFT;
-      conditions[(int)ICT_COND_MARKET_STRUCTURE_SHIFT].weight    = 1.0;
-      if(context.structure.externalTrend != TREND_NEUTRAL && context.structure.externalTrend != TREND_UNKNOWN)
-      {
-         conditions[(int)ICT_COND_MARKET_STRUCTURE_SHIFT].satisfied   = true;
-         conditions[(int)ICT_COND_MARKET_STRUCTURE_SHIFT].score       = 1.0;
-         conditions[(int)ICT_COND_MARKET_STRUCTURE_SHIFT].description = "Market Structure Shift / Clear External Trend Established";
-      }
-      else
-      {
-         conditions[(int)ICT_COND_MARKET_STRUCTURE_SHIFT].satisfied   = false;
-         conditions[(int)ICT_COND_MARKET_STRUCTURE_SHIFT].score       = 0.0;
-         conditions[(int)ICT_COND_MARKET_STRUCTURE_SHIFT].description = "Missing: Neutral Structure / No MSS";
-      }
+      bool isUp   = (context.structure.externalTrend == TREND_BULLISH);
+      bool isDown = (context.structure.externalTrend == TREND_BEARISH);
+      bool hasTrend = (isUp || isDown);
 
-      // 2. Liquidity Sweep Present (BSL / SSL)
-      conditions[(int)ICT_COND_LIQUIDITY_SWEEP].condition = ICT_COND_LIQUIDITY_SWEEP;
-      conditions[(int)ICT_COND_LIQUIDITY_SWEEP].weight    = 0.95;
-      if(context.liquidity.sweepDirection != SWEEP_NONE)
-      {
-         conditions[(int)ICT_COND_LIQUIDITY_SWEEP].satisfied   = true;
-         conditions[(int)ICT_COND_LIQUIDITY_SWEEP].score       = 0.95;
-         conditions[(int)ICT_COND_LIQUIDITY_SWEEP].description = StringFormat("Liquidity Sweep Present (Sweep Direction #%d)", (int)context.liquidity.sweepDirection);
-      }
-      else
-      {
-         conditions[(int)ICT_COND_LIQUIDITY_SWEEP].satisfied   = false;
-         conditions[(int)ICT_COND_LIQUIDITY_SWEEP].score       = 0.0;
-         conditions[(int)ICT_COND_LIQUIDITY_SWEEP].description = "Missing: No Active Liquidity Sweep";
-      }
+      // A shift is a CHOCH that no later BOS has followed yet
+      SCHOCHData shift = context.structure.latestCHOCH;
+      bool isShift = hasTrend && shift.time > 0 && shift.time >= context.structure.latestBOS.time &&
+                     shift.type == (isUp ? BREAK_CHOCH_BULLISH : BREAK_CHOCH_BEARISH);
+      Set(conditions, ICT_COND_MARKET_STRUCTURE_SHIFT, 1.0, isShift);
 
-      // 3. Order Block Present (PDARRAY)
-      conditions[(int)ICT_COND_ORDER_BLOCK_PRESENT].condition = ICT_COND_ORDER_BLOCK_PRESENT;
-      conditions[(int)ICT_COND_ORDER_BLOCK_PRESENT].weight    = 0.90;
-      if(context.orderBlocks.activeBlocksCount > 0)
-      {
-         conditions[(int)ICT_COND_ORDER_BLOCK_PRESENT].satisfied   = true;
-         conditions[(int)ICT_COND_ORDER_BLOCK_PRESENT].score       = 0.90;
-         conditions[(int)ICT_COND_ORDER_BLOCK_PRESENT].description = StringFormat("Active Order Block Present (%d OBs)", context.orderBlocks.activeBlocksCount);
-      }
-      else
-      {
-         conditions[(int)ICT_COND_ORDER_BLOCK_PRESENT].satisfied   = false;
-         conditions[(int)ICT_COND_ORDER_BLOCK_PRESENT].score       = 0.0;
-         conditions[(int)ICT_COND_ORDER_BLOCK_PRESENT].description = "Missing: No Active Order Block";
-      }
+      Set(conditions, ICT_COND_LIQUIDITY_SWEEP, 0.95, hasTrend && context.liquidity.sweepDirection == (isUp ? SWEEP_BULLISH : SWEEP_BEARISH));
 
-      // 4. Fair Value Gap Present (PDARRAY)
-      conditions[(int)ICT_COND_FVG_PRESENT].condition = ICT_COND_FVG_PRESENT;
-      conditions[(int)ICT_COND_FVG_PRESENT].weight    = 0.85;
-      if(context.fairValueGaps.activeGapsCount > 0)
-      {
-         conditions[(int)ICT_COND_FVG_PRESENT].satisfied   = true;
-         conditions[(int)ICT_COND_FVG_PRESENT].score       = 0.85;
-         conditions[(int)ICT_COND_FVG_PRESENT].description = StringFormat("Active Fair Value Gap Present (%d FVGs)", context.fairValueGaps.activeGapsCount);
-      }
-      else
-      {
-         conditions[(int)ICT_COND_FVG_PRESENT].satisfied   = false;
-         conditions[(int)ICT_COND_FVG_PRESENT].score       = 0.0;
-         conditions[(int)ICT_COND_FVG_PRESENT].description = "Missing: No Active Fair Value Gap";
-      }
+      bool hasBlock = false;
+      for(int i = 0; hasTrend && i < context.orderBlocks.activeBlocksCount && !hasBlock; i++)
+         hasBlock = (context.orderBlocks.activeBlocks[i].direction == (isUp ? ORDERBLOCK_BULLISH : ORDERBLOCK_BEARISH));
+      Set(conditions, ICT_COND_ORDER_BLOCK_PRESENT, 0.90, hasBlock);
 
-      // 5. Session / Killzone Alignment
-      conditions[(int)ICT_COND_KILLZONE_SESSION].condition = ICT_COND_KILLZONE_SESSION;
-      conditions[(int)ICT_COND_KILLZONE_SESSION].weight    = 0.80;
-      if(context.session.currentSession == SESSION_MKT_LONDON || context.session.currentSession == SESSION_MKT_NEWYORK)
-      {
-         conditions[(int)ICT_COND_KILLZONE_SESSION].satisfied   = true;
-         conditions[(int)ICT_COND_KILLZONE_SESSION].score       = 0.80;
-         conditions[(int)ICT_COND_KILLZONE_SESSION].description = "Active Major Session Killzone";
-      }
-      else
-      {
-         conditions[(int)ICT_COND_KILLZONE_SESSION].satisfied   = false;
-         conditions[(int)ICT_COND_KILLZONE_SESSION].score       = 0.0;
-         conditions[(int)ICT_COND_KILLZONE_SESSION].description = "Missing: Outside Major Killzone Window";
-      }
+      bool hasGap = false;
+      for(int i = 0; hasTrend && i < context.fairValueGaps.activeGapsCount && !hasGap; i++)
+         hasGap = (context.fairValueGaps.activeGaps[i].direction == (isUp ? FVG_BULLISH : FVG_BEARISH));
+      Set(conditions, ICT_COND_FVG_PRESENT, 0.85, hasGap);
 
-      // 6. Market State Alignment
-      conditions[(int)ICT_COND_MARKET_STATE].condition = ICT_COND_MARKET_STATE;
-      conditions[(int)ICT_COND_MARKET_STATE].weight    = 0.75;
-      if(context.state.currentState == STATE_ENV_TRENDING_BULLISH || context.state.currentState == STATE_ENV_TRENDING_BEARISH || context.state.currentState == STATE_ENV_EXPANSION)
-      {
-         conditions[(int)ICT_COND_MARKET_STATE].satisfied   = true;
-         conditions[(int)ICT_COND_MARKET_STATE].score       = 0.75;
-         conditions[(int)ICT_COND_MARKET_STATE].description = "Market State: Active Expansion / Trending Regime";
-      }
-      else
-      {
-         conditions[(int)ICT_COND_MARKET_STATE].satisfied   = false;
-         conditions[(int)ICT_COND_MARKET_STATE].score       = 0.0;
-         conditions[(int)ICT_COND_MARKET_STATE].description = "Missing: Ranging / Consolidation Market State";
-      }
+      ENUM_MARKET_SESSION session = context.session.currentSession;
+      Set(conditions, ICT_COND_KILLZONE_SESSION, 0.80, session == SESSION_MKT_LONDON || session == SESSION_MKT_NEWYORK ||
+                                                       session == SESSION_MKT_OVERLAP_LDN_NY || session == SESSION_MKT_OVERLAP_ASIA_LDN);
 
-      // 7. Confluence Alignment
-      conditions[(int)ICT_COND_CONFLUENCE_SCORE].condition = ICT_COND_CONFLUENCE_SCORE;
-      conditions[(int)ICT_COND_CONFLUENCE_SCORE].weight    = 0.90;
-      if(MathAbs(context.confluence.overallConfluenceScore) >= 0.50 && context.confluence.alignmentScore >= 0.50)
-      {
-         conditions[(int)ICT_COND_CONFLUENCE_SCORE].satisfied   = true;
-         conditions[(int)ICT_COND_CONFLUENCE_SCORE].score       = context.confluence.alignmentScore;
-         conditions[(int)ICT_COND_CONFLUENCE_SCORE].description = StringFormat("Confluence Alignment Satisfied (Score: %.2f)", context.confluence.overallConfluenceScore);
-      }
-      else
-      {
-         conditions[(int)ICT_COND_CONFLUENCE_SCORE].satisfied   = false;
-         conditions[(int)ICT_COND_CONFLUENCE_SCORE].score       = 0.0;
-         conditions[(int)ICT_COND_CONFLUENCE_SCORE].description = StringFormat("Missing: Weak Confluence (Score: %.2f)", context.confluence.overallConfluenceScore);
-      }
+      Set(conditions, ICT_COND_MARKET_STATE, 0.75, context.state.currentState == STATE_ENV_TRENDING_BULLISH || context.state.currentState == STATE_ENV_TRENDING_BEARISH);
 
-      // 8. Decision Framework Score
-      conditions[(int)ICT_COND_DECISION_SCORE].condition = ICT_COND_DECISION_SCORE;
-      conditions[(int)ICT_COND_DECISION_SCORE].weight    = 0.85;
-      if(MathAbs(context.decisions.overallScore) >= 0.50 || context.decisions.confidence >= 0.50)
+      double score = context.confluence.overallConfluenceScore;
+      Set(conditions, ICT_COND_CONFLUENCE_SCORE, 0.90, hasTrend && (isUp ? score : -score) >= 0.50 && context.confluence.alignmentScore >= 0.50);
+
+      ENUM_RANGE_AREA area = context.dealingRange.AreaOf(context.marketData.bid);
+      Set(conditions, ICT_COND_DEALING_RANGE_SIDE, 0.85, (isUp && context.dealingRange.direction == TREND_BULLISH && area == RANGE_AREA_DISCOUNT) ||
+                                                         (isDown && context.dealingRange.direction == TREND_BEARISH && area == RANGE_AREA_PREMIUM));
+   }
+
+   static string ConditionName(ENUM_ICT_CONDITION condition)
+   {
+      switch(condition)
       {
-         conditions[(int)ICT_COND_DECISION_SCORE].satisfied   = true;
-         conditions[(int)ICT_COND_DECISION_SCORE].score       = context.decisions.confidence;
-         conditions[(int)ICT_COND_DECISION_SCORE].description = StringFormat("Decision Framework Alignment (Score: %.2f)", context.decisions.overallScore);
+         case ICT_COND_MARKET_STRUCTURE_SHIFT: return "structure shift";
+         case ICT_COND_LIQUIDITY_SWEEP:        return "sweep";
+         case ICT_COND_ORDER_BLOCK_PRESENT:    return "order block";
+         case ICT_COND_FVG_PRESENT:            return "FVG";
+         case ICT_COND_KILLZONE_SESSION:       return "London/New York session";
+         case ICT_COND_MARKET_STATE:           return "strong trend";
+         case ICT_COND_CONFLUENCE_SCORE:       return "confluence";
+         case ICT_COND_DEALING_RANGE_SIDE:     return "discount/premium side";
       }
-      else
-      {
-         conditions[(int)ICT_COND_DECISION_SCORE].satisfied   = false;
-         conditions[(int)ICT_COND_DECISION_SCORE].score       = 0.0;
-         conditions[(int)ICT_COND_DECISION_SCORE].description = "Missing: Low Decision Score";
-      }
+      return "unknown";
+   }
+
+private:
+   static void Set(SICTConditionResult &conditions[], ENUM_ICT_CONDITION condition, double weight, bool satisfied)
+   {
+      conditions[(int)condition].condition   = condition;
+      conditions[(int)condition].weight      = weight;
+      conditions[(int)condition].satisfied   = satisfied;
+      conditions[(int)condition].score       = satisfied ? 1.0 : 0.0;
+      conditions[(int)condition].description = ConditionName(condition);
    }
 };

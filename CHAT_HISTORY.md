@@ -28,7 +28,7 @@ This log persistently records all user questions, technical discussions, archite
 - **Phase 6**: Market Context Integration Framework
 - **Phase 7**: Session Engine (Asia/London/NY sessions, Session liquidity)
 - **Phase 8**: Market State Engine & Unified Context
-- **Phase 9**: Volume Framework (Volume profile, POC, VAH/VAL)
+- **Phase 9**: Volume Framework (relative volume and spikes. Volume profile, POC and VAH/VAL are not built)
 - **Phase 10**: Order Flow Engine Framework (Delta, Imbalance, Aggression)
 - **Phase 11**: Feature Engineering Framework (Modular indicators & feature extractors)
 - **Phase 12**: Decision Framework (Rules engine & trade setup generation)
@@ -378,6 +378,19 @@ This log persistently records all user questions, technical discussions, archite
 - **Tests performed** (isolated MT5): 45 of 45 targets compile. Framework 19 of 19 on a EURUSD chart and on a gold chart, structure 23 of 23, modules 64 of 64.
 - **Not performed**: Installing in the owner's MT5 (not needed, the app itself did not change), a live alert.
 - **Next recommended task**: Commit, move Sentinel to the gold chart, then review `validation` for merging into `main`.
+
+---
+
+### App, Session, Confluence and ICT Repairs (Dec 30, 2026)
+- **Owner request**: Work through everything still open without stopping, commit and push each finished piece to `validation`. `main` is not to be touched.
+- **Investigated**: Every open entry in `docs/PROJECT_STATUS_AUDIT.md`. The duplicate class name had already been fixed.
+- **Implemented**: Real startup log and timings, candle details on click, real session drawing (key `E`), panel cleared on removal, previous day/week/month from history, volatility from candle size, unbiased confluence, ICT checklist running and shown.
+- **Removed**: `SentinelAppReplayController.mqh` (did nothing, and an indicator cannot control replay), the invented FPS, memory and confidence numbers.
+- **Bug found by the new timings**: Every tick redrew every object. 17.5 ms per tick is now 0.75 ms.
+- **Decision**: The ICT checklist's last condition repeated the confluence score. It now checks the discount or premium side of the dealing range.
+- **Tests performed** (isolated MT5): 45 of 45 targets compile. Structure 23 of 23, modules 76 of 76, framework 19 of 19 on EURUSD and on gold. App checked on M5 and H1.
+- **Not performed**: Installing in the owner's MT5, a live alert.
+- **Next recommended task**: Rebuild older order blocks and liquidity levels after a reload.
 
 ---
 

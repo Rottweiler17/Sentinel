@@ -45,8 +45,14 @@ private:
       context.state.currentState = STATE_ENV_TRENDING_BULLISH;
       context.confluence.overallConfluenceScore = 0.75;
       context.confluence.alignmentScore = 0.80;
-      context.decisions.overallScore = 0.70;
-      context.decisions.confidence = 0.80;
+      // The parts that point the same way as the trend
+      context.structure.latestCHOCH.type = BREAK_CHOCH_BULLISH;
+      context.structure.latestCHOCH.time = context.timestamp;
+      context.dealingRange.isActive  = true;
+      context.dealingRange.direction = TREND_BULLISH;
+      context.dealingRange.low       = 100.0;
+      context.dealingRange.high      = 120.0;
+      context.marketData.bid         = 105.0;
 
       SICTConditionResult rawConds[ICT_CONDITION_COUNT];
       CICTChecklist::EvaluateChecklist(context, rawConds);
@@ -83,8 +89,14 @@ private:
       context.state.currentState = STATE_ENV_TRENDING_BULLISH;
       context.confluence.overallConfluenceScore = 0.80;
       context.confluence.alignmentScore = 0.85;
-      context.decisions.overallScore = 0.75;
-      context.decisions.confidence = 0.80;
+      // The parts that point the same way as the trend
+      context.structure.latestCHOCH.type = BREAK_CHOCH_BULLISH;
+      context.structure.latestCHOCH.time = context.timestamp;
+      context.dealingRange.isActive  = true;
+      context.dealingRange.direction = TREND_BULLISH;
+      context.dealingRange.low       = 100.0;
+      context.dealingRange.high      = 120.0;
+      context.marketData.bid         = 105.0;
 
       SICTValidationSnapshot snap;
       module.ValidateContext(context, snap);
