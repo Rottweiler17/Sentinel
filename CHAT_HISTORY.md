@@ -414,6 +414,8 @@ This log persistently records all user questions, technical discussions, archite
 - **Implemented**: `Engines/ICTModels`, `Engines/Volume/VolumeProfile.mqh`, `Visualization/ICTModelOverlay.mqh`, keys `M` and `V`, panel section "ICT MODELS". The start-up replay now includes gaps and these models.
 - **Not built**: SMT divergence (needs a second market).
 - **Tests performed** (isolated MT5): 46 of 46 targets compile. Structure 23 of 23, modules 96 of 96, framework 19 of 19 on EURUSD and on gold. App checked on M5, M15 and H1.
+- **Installed and checked live** (Dec 30, 23:28, view only): The owner reloaded the app. The new version runs on XAUUSD.pc M15 and also ran on H1, with no error or warning in the log. The log shows `M`, `V` and `F` switching their layers. The alert is ON on M15 and OFF on H1. The volume layer was above the visible M15 price range (POC 3609.80, chart top about 3573), so `V` seemed to show nothing there.
+- **Not performed**: A live alert has not been observed.
 - **Next recommended task**: Watch the live alert on XAUUSD M5 for some days.
 
 ---
